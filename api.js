@@ -1,0 +1,212 @@
+// Conexión con n8n. Con POM_CONFIG.DEMO = true responde con datos de ejemplo.
+// Contrato de cada webhook: ver "Prompt para Alfonso v4".
+(function () {
+  var C = window.POM_CONFIG;
+  var sesion = null;
+
+  // ---------- utilidades ----------
+  function hoyISO(offset) {
+    var d = new Date(); d.setDate(d.getDate() + (offset || 0));
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function espera(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  function url(path, q) {
+    var u = C.API_BASE.replace(/\/$/, '') + '/' + path;
+    if (q) u += '?' + Object.keys(q).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(q[k]); }).join('&');
+    return u;
+  }
+  function headers() { return sesion && sesion.token ? { Authorization: 'Bearer ' + sesion.token } : {}; }
+
+  function getJSON(path, q) {
+    return fetch(url(path, q), { headers: headers() }).then(function (r) {
+      if (r.status === 401) { var e = new Error('sesion'); e.sesion = true; throw e; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+  function post(path, campos, archivos) {
+    var fd = new FormData();
+    Object.keys(campos || {}).forEach(function (k) {
+      var v = campos[k];
+      fd.append(k, typeof v === 'object' && v !== null ? JSON.stringify(v) : (v == null ? '' : String(v)));
+    });
+    (archivos || []).forEach(function (a) { fd.append(a.campo, a.blob, a.nombre || (a.campo + '.jpg')); });
+    return fetch(url(path), { method: 'POST', headers: headers(), body: fd }).then(function (r) {
+      if (r.status === 401) { var e = new Error('sesion'); e.sesion = true; throw e; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json().catch(function () { return { ok: true }; });
+    });
+  }
+
+  // ---------- cola sin señal ----------
+  // Acciones que pueden esperar a tener señal: se guardan con sus fotos y se mandan después.
+  var enviando = false;
+  function encolar(path, campos, archivos) {
+    return Store.colaAgregar({ path: path, campos: campos, archivos: archivos || [] }).then(function () {
+      procesarCola();
+      return { ok: true, encolado: true };
+    });
+  }
+  function procesarCola() {
+    if (enviando || !navigator.onLine) return Promise.resolve();
+    enviando = true;
+    return Store.colaTodo().then(function (items) {
+      var p = Promise.resolve();
+      items.forEach(function (it) {
+        p = p.then(function () {
+          var envio = C.DEMO ? espera(400).then(function () { return demoPost(it.path, it.campos); }) : post(it.path, it.campos, it.archivos);
+          return envio.then(function () { return Store.colaQuitar(it.id); });
+        });
+      });
+      return p;
+    }).catch(function () {}).then(function () { enviando = false; API.alCambiarCola && API.alCambiarCola(); });
+  }
+  window.addEventListener('online', function () { procesarCola(); });
+  setInterval(procesarCola, 60000);
+
+  // ---------- datos de demostración ----------
+  var D = null;
+  function demoDatos() {
+    if (D) return D;
+    var esp = function (lista) { return lista.map(function (x) { var p = x.split(':'); return { id: p[0], nombre: p[1] }; }); };
+    var depto2 = esp(['ENT:Entrada', 'LIV:Sala y comedor', 'KIT:Cocina', 'LAV:Lavandería', 'BED1:Recámara 1', 'BAT1:Baño 1', 'BED2:Recámara 2', 'BAT2:Baño 2', 'TERR:Terraza', 'POOL:Alberca']);
+    var depto3 = esp(['ENT:Entrada', 'LIV:Sala y comedor', 'KIT:Cocina', 'LAV:Lavandería', 'BED1:Recámara 1', 'BAT1:Baño 1', 'BED2:Recámara 2', 'BAT2:Baño 2', 'BED3:Recámara 3', 'BAT3:Baño 3', 'TERR:Terraza']);
+    var estudio = esp(['ENT:Entrada', 'LIV:Sala', 'KIT:Cocina', 'BED1:Recámara', 'BAT1:Baño', 'BALCON:Balcón']);
+    var s = function (o) {
+      return Object.assign({ estado: 'PROGRAMADO', equipo: 'Limpi-Ar', cambio: null, visto: true, nota: '', tarifa: null, llegada: null, llegadaDia: null,
+        quienTrabajo: ['Lucero', 'Gisella'], hallazgos: [], carpeta: 'https://drive.google.com/' }, o);
+    };
+    D = {
+      usuario: { nombre: 'Lucero Gonzales', iniciales: 'LG', email: 'lucero@ejemplo.com', equipo: 'Limpi-Ar', rol: 'operativo', miembros: ['Lucero', 'Sofía', 'Gisella'] },
+      servicios: [
+        s({ codigo: 'QUALI-0000879', fechaISO: hoyISO(0), inicio: '09:00', fin: '12:00', propiedad: 'Wayak - Villa Sa’am (2)', tipo: 'Check-in', tamano: 'M', tipoProp: 'Departamento',
+          llegada: '15:00', llegadaDia: 'hoy', espacios: depto2, nota: 'Llega familia con bebé: dejar la cuna armada en la recámara 2 y revisar el A/C de la sala.',
+          hallazgos: [{ texto: 'Alberca con hojas en el fondo', detalle: 'IA · 9 dic · Corregido en sitio' }, { texto: 'Faltaba 1 toalla de mano en baño 1', detalle: 'Post check-out · 2 dic · Repuesto' }] }),
+        s({ codigo: 'QUALI-0000880', fechaISO: hoyISO(0), inicio: '12:00', fin: '17:00', propiedad: 'Luum Zama - 777 - PH 12', tipo: 'Check-out + Check-in', tamano: 'L', tipoProp: 'Departamento',
+          llegada: '18:00', llegadaDia: 'hoy', espacios: depto3, folioReserva: 'HMKWM5TNDT' }),
+        s({ codigo: 'QUALI-0000881', fechaISO: hoyISO(0), inicio: '15:00', fin: '17:30', propiedad: 'Xalet PH B-401', tipo: 'Refresh', tamano: 'M', tipoProp: 'Departamento',
+          cambio: 'Cambió horario', visto: false, espacios: depto2.slice(0, 8) }),
+        s({ codigo: 'QUALI-0000882', fechaISO: hoyISO(0), inicio: '17:30', fin: '19:30', propiedad: 'Central Park Lagunas A115', tipo: 'Limpieza general con huésped', tamano: 'M', tipoProp: 'Departamento',
+          espacios: depto2.slice(0, 6), nota: 'Huésped dentro: no fotografiar sus pertenencias.' }),
+        s({ codigo: 'QUALI-0000883', fechaISO: hoyISO(1), inicio: '09:00', fin: '12:30', propiedad: 'Kune 211 - Aldea Zama', tipo: 'Check-out', tamano: 'S', tipoProp: 'Departamento', cambio: 'Nuevo', visto: false, espacios: estudio }),
+        s({ codigo: 'QUALI-0000884', fechaISO: hoyISO(1), inicio: '13:00', fin: '18:30', propiedad: 'Paramar Black 12', tipo: 'Profunda', tamano: 'M', tipoProp: 'Departamento', espacios: depto2 }),
+        s({ codigo: 'QUALI-0000885', fechaISO: hoyISO(2), inicio: '09:00', fin: '13:00', propiedad: 'Rosa Blanca - 03', tipo: 'Check-out + Check-in', tamano: 'M', tipoProp: 'Departamento', cambio: 'Cambió fecha', visto: false, llegada: '16:00', llegadaDia: 'hoy', espacios: depto2 }),
+        s({ codigo: 'QUALI-0000886', fechaISO: hoyISO(2), inicio: '14:00', fin: '16:30', propiedad: 'Edena 75', tipo: 'Check-in', tamano: 'L', tipoProp: 'Casa / Villa', llegada: '15:00', llegadaDia: 'mañana', espacios: depto3 }),
+        s({ codigo: 'QUALI-0000887', fechaISO: hoyISO(3), inicio: '09:00', fin: '12:30', propiedad: 'Wayak - Master Garden', tipo: 'Check-out', tamano: 'S', tipoProp: 'Departamento', espacios: estudio }),
+        s({ codigo: 'QUALI-0000888', fechaISO: hoyISO(4), inicio: '10:00', fin: '12:00', propiedad: 'Mistiq Gardens 23', tipo: 'Refresh', tamano: 'S', tipoProp: 'Departamento', espacios: estudio }),
+        s({ codigo: 'QUALI-0000889', fechaISO: hoyISO(5), inicio: '09:00', fin: '11:00', propiedad: 'Viva Residence 103', tipo: 'Refresh', tamano: 'S', tipoProp: 'Departamento', estado: 'CANCELADO', cambio: 'Cancelado', visto: false, espacios: estudio })
+      ],
+      propiedades: ['Central Park Lagunas A115', 'Edena 75', 'Kune 211 - Aldea Zama', 'Luum Zama - 777 - PH 12', 'Mistiq Gardens 23', 'Paramar Black 12', 'Rosa Blanca - 03', 'Viva Residence 103', 'Wayak - Master Garden', 'Wayak - Villa Sa’am (2)', 'Xalet PH B-401'],
+      intentosIA: {}
+    };
+    return D;
+  }
+
+  function demoPost(path, campos) {
+    var d = demoDatos();
+    var sv = campos && campos.codigo_servicio && d.servicios.find(function (x) { return x.codigo === campos.codigo_servicio; });
+    if (path === 'servicio-evento' && sv) {
+      if (campos.evento === 'iniciar') { sv.estado = 'EN CURSO'; sv.horaInicio = campos.hora; }
+      if (campos.evento === 'visto') { sv.visto = true; }
+    }
+    if (path === 'quien-trabajo' && sv) sv.quienTrabajo = campos.personas;
+    if (path === 'cierre-servicio' && sv) { sv.estado = campos.bloqueante === 'true' || campos.bloqueante === true ? 'REVISAR' : 'REALIZADO'; sv.horaFin = campos.hora_fin; }
+    return { ok: true };
+  }
+
+  function demoIA(campos) {
+    var d = demoDatos(), k = campos.codigo_servicio + '|' + campos.space_id, n = (d.intentosIA[k] || 0);
+    d.intentosIA[k] = n + 1;
+    var base = { property_id: campos.property_id, space_id: campos.space_id, space_name: campos.space_name, photo_quality: { status: 'OK', reason: '' }, analysis_status: 'COMPLETED', findings: [] };
+    if (/^BAT1$/.test(campos.space_id) && n === 0) {
+      base.findings.push({ category: 'Cleanliness', severity: 'CRITICAL', confidence: 'HIGH', difference: 'El bote de basura junto al lavabo no está vacío y tiene la bolsa usada.' });
+    } else if (/^TERR$/.test(campos.space_id) && n === 0) {
+      base.findings.push({ category: 'Arrangement', severity: 'NON_CRITICAL', confidence: 'MEDIUM', difference: 'Los cojines de los camastros están desacomodados.' });
+    } else if (/^BED2$/.test(campos.space_id) && n === 0) {
+      base.findings.push({ category: 'Damage', severity: 'CRITICAL', confidence: 'MEDIUM', difference: 'Hay una mancha oscura en la pared junto al A/C que podría ser humedad.' });
+    }
+    return base;
+  }
+
+  // ---------- API pública ----------
+  window.API = {
+    demo: !!C.DEMO,
+    sesion: function (s) { if (s !== undefined) sesion = s; return sesion; },
+    procesarCola: procesarCola,
+    alCambiarCola: null,
+
+    enviarCodigo: function (email) {
+      if (C.DEMO) return espera(500).then(function () { return { ok: true }; });
+      return post('auth-enviar-codigo', { email: email });
+    },
+    verificarCodigo: function (email, codigo) {
+      if (C.DEMO) return espera(500).then(function () {
+        if (!/^\d{6}$/.test(codigo)) throw new Error('codigo');
+        var u = Object.assign({}, demoDatos().usuario, { email: email });
+        return { token: 'demo', usuario: u };
+      });
+      return post('auth-verificar-codigo', { email: email, codigo: codigo }).then(function (r) {
+        if (!r.token) throw new Error('codigo');
+        return r;
+      });
+    },
+    plan: function (desde, hasta) {
+      if (C.DEMO) return espera(250).then(function () {
+        return { servicios: demoDatos().servicios.filter(function (x) { return x.fechaISO >= desde && x.fechaISO <= hasta; }).map(function (x) { return Object.assign({}, x); }) };
+      });
+      return getJSON('plan-equipo', { desde: desde, hasta: hasta });
+    },
+    servicio: function (codigo) {
+      if (C.DEMO) return espera(200).then(function () {
+        var x = demoDatos().servicios.find(function (y) { return y.codigo === codigo; });
+        if (!x) throw new Error('no existe');
+        return Object.assign({}, x);
+      });
+      return getJSON('servicio', { codigo: codigo, app: 'calidad' });
+    },
+    propiedades: function () {
+      if (C.DEMO) return Promise.resolve(demoDatos().propiedades.map(function (p) { return { id: p }; }));
+      return getJSON('propiedades-activas').then(function (r) { return r.propiedades || r; });
+    },
+    miPago: function () {
+      if (C.DEMO) return espera(250).then(function () {
+        var ss = demoDatos().servicios.filter(function (x) { return x.estado !== 'CANCELADO'; }).slice(0, 5);
+        return { corte: 'Viernes a jueves', pago: 'Próximo viernes', total: null,
+          servicios: ss.map(function (x) { return { codigo: x.codigo, propiedad: x.propiedad, tipo: x.tipo, tamano: x.tamano, fechaISO: x.fechaISO, monto: null }; }),
+          compras: [], pendientes: [{ propiedad: 'Paramar Black 12', detalle: 'En revisión: la IA marcó un crítico antes de una llegada.' }] };
+      });
+      return getJSON('mi-pago');
+    },
+
+    // Acciones que esperan a tener señal si hace falta
+    evento: function (codigo, evento) {
+      return encolar('servicio-evento', { codigo_servicio: codigo, evento: evento, hora: new Date().toISOString() });
+    },
+    quienTrabajo: function (codigo, personas) {
+      return encolar('quien-trabajo', { codigo_servicio: codigo, personas: personas });
+    },
+    reporte: function (campos, foto) {
+      return encolar('reporte-mantenimiento-rapido', campos, foto ? [{ campo: 'photo', blob: foto, nombre: 'reporte.jpg' }] : []);
+    },
+    cierre: function (campos, archivos) {
+      return encolar('cierre-servicio', campos, archivos);
+    },
+    subirTicket: function (campos, foto) {
+      return encolar('subir-ticket', campos, [{ campo: 'ticket', blob: foto, nombre: 'ticket.jpg' }]);
+    },
+
+    // Revisión de IA en el momento. Si no hay señal, devuelve null y la foto se revisa al subir.
+    validarEspacio: function (campos, foto) {
+      if (C.DEMO) return espera(1600).then(function () { return demoIA(campos); });
+      if (!navigator.onLine) {
+        return encolar('validar-espacio', Object.assign({ diferido: true }, campos), [{ campo: 'main_photo', blob: foto, nombre: campos.space_id + '.jpg' }]).then(function () { return null; });
+      }
+      return post('validar-espacio', campos, [{ campo: 'main_photo', blob: foto, nombre: campos.space_id + '.jpg' }]).catch(function (e) {
+        if (e.sesion) throw e;
+        return encolar('validar-espacio', Object.assign({ diferido: true }, campos), [{ campo: 'main_photo', blob: foto, nombre: campos.space_id + '.jpg' }]).then(function () { return null; });
+      });
+    },
+    pendientesEnCola: function () { return Store.colaTodo().then(function (x) { return x.length; }); }
+  };
+})();

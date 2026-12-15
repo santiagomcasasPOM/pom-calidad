@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F1F1D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="POM Calidad">
+<title>POM Living | Calidad &amp; Operaciones</title>
+<meta name="claude:search" content="App para equipos de limpieza y operaciones de rentas vacacionales: plan del día y de la semana, tarjeta de cada servicio, checklist por espacio con foto revisada por IA, reporte de mantenimiento y faltantes, y resumen de pago semanal. Interfaz móvil con encabezado oscuro y acentos verde azulado. Similar a una app de gestión de housekeeping.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@300;400;500;600&family=Italiana&family=Tenor+Sans&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app"><div class="center"><div class="spin"></div></div></div>
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script src="checklists.js"></script>
+<script src="api.js"></script>
+<script src="app.js"></script>
+<script>
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(function () {});
+}
+</script>
+</body>
+</html>

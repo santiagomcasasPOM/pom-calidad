@@ -133,9 +133,12 @@
     else if (S.pend) h += '<div class="banner off">Enviando ' + S.pend + ' pendiente' + (S.pend > 1 ? 's' : '') + '…</div>';
     return h;
   }
+  // Algunas personas no ven montos ni la sección Mi pago (campo "Ver pagos" en Usuarios).
+  function verPagos() { return !S.usuario || S.usuario.verPagos !== false; }
   function tabs(on) {
-    var t = [['#/hoy', 'hoy', 'Hoy'], ['#/semana', 'sem', 'Semana'], ['#/reportar', 'rep', 'Reportar'], ['#/pago', 'pago', 'Mi pago']];
-    return '<nav class="tabs">' + t.map(function (x) { return '<a href="' + x[0] + '" class="' + (on === x[1] ? 'on' : '') + '">' + ICON[x[1]] + '<span>' + x[2] + '</span></a>'; }).join('') + '</nav>';
+    var t = [['#/hoy', 'hoy', 'Hoy'], ['#/semana', 'sem', 'Semana'], ['#/reportar', 'rep', 'Reportar']];
+    if (verPagos()) t.push(['#/pago', 'pago', 'Mi pago']);
+    return '<nav class="tabs" style="grid-template-columns:repeat(' + t.length + ',1fr)">' + t.map(function (x) { return '<a href="' + x[0] + '" class="' + (on === x[1] ? 'on' : '') + '">' + ICON[x[1]] + '<span>' + x[2] + '</span></a>'; }).join('') + '</nav>';
   }
   function etiqueta(sv) {
     var h = '';
@@ -206,7 +209,7 @@
           '<span class="prop">' + esc(sv.propiedad) + '</span><div class="wrap"><span class="tag tipo">' + esc(sv.tipo) + '</span>' + etiqueta(sv) + '</div>' + progreso + '</a>';
       }).join('') || '<div class="card"><span class="muted">No tienes servicios hoy.</span></div>';
       pinta(top() + avisos() + '<main><div class="head"><span class="lbl">' + esc(fechaLarga(d)) + ' · ' + esc(S.usuario.equipo) + '</span><h1 class="disp">Hoy</h1></div>' +
-        '<div class="kpis"><div><b>' + activos.length + '</b><span>servicios</span></div><div><b>' + llegan + '</b><span>llegan hoy</span></div><div><b>' + cobro + '</b><span>a cobrar hoy</span></div></div>' +
+        '<div class="kpis"' + (verPagos() ? '' : ' style="grid-template-columns:1fr 1fr"') + '><div><b>' + activos.length + '</b><span>servicios</span></div><div><b>' + llegan + '</b><span>llegan hoy</span></div>' + (verPagos() ? '<div><b>' + cobro + '</b><span>a cobrar hoy</span></div>' : '') + '</div>' +
         lista + '</main>' + tabs('hoy'));
     }).catch(error);
   }
@@ -251,7 +254,7 @@
       else accion = '<a class="btn" href="#/c/' + esc(codigo) + '/' + primerPendiente(sv, b) + '">Continuar checklist · ' + listos + ' de ' + cks.length + '</a>';
       pinta(top({ back: '#/hoy', sup: sv.codigo, titulo: 'Tarjeta de servicio', der: sv.carpeta ? '<a href="' + esc(sv.carpeta) + '" target="_blank" rel="noopener" style="color:#FAF8F3;font-size:13px">Drive</a>' : '' }) + avisos() +
         '<main style="padding-bottom:150px"><div class="head"><span class="lbl">' + esc(sv.tipo) + ' · Tamaño ' + esc(sv.tamano || '—') + ' · ' + esc(sv.tipoProp || '') + '</span><h1 class="disp" style="font-size:32px;line-height:38px">' + esc(sv.propiedad) + '</h1><div class="wrap" style="padding-top:4px">' + etiqueta(sv) + (b.iniciado ? '<span class="tag nuevo">En curso desde ' + hm(b.iniciado) + '</span>' : '') + '</div></div>' +
-        '<div class="kpis" style="grid-template-columns:1fr 1fr"><div style="border-top:0"><span class="lbl">Horario</span><span style="font-size:15px;color:var(--tinta)">' + esc(fechaCorta(sv.fechaISO)) + ' · ' + esc(sv.inicio) + ' – ' + esc(sv.fin) + '</span></div><div style="border-top:0"><span class="lbl">Tu pago</span><span style="font-size:15px;color:var(--tinta)">' + (typeof sv.tarifa === 'number' ? '$' + sv.tarifa.toLocaleString('es-MX') + ' MXN' : 'Tarifa pendiente') + '</span></div></div>' +
+        '<div class="kpis" style="grid-template-columns:' + (verPagos() ? '1fr 1fr' : '1fr') + '"><div style="border-top:0"><span class="lbl">Horario</span><span style="font-size:15px;color:var(--tinta)">' + esc(fechaCorta(sv.fechaISO)) + ' · ' + esc(sv.inicio) + ' – ' + esc(sv.fin) + '</span></div>' + (verPagos() ? '<div style="border-top:0"><span class="lbl">Tu pago</span><span style="font-size:15px;color:var(--tinta)">' + (typeof sv.tarifa === 'number' ? '$' + sv.tarifa.toLocaleString('es-MX') + ' MXN' : 'Tarifa pendiente') + '</span></div>' : '') + '</div>' +
         (sv.nota ? '<section class="sec"><span class="lbl">Nota del coordinador</span><p class="card" style="margin:0;font-size:15px;line-height:22px">' + esc(sv.nota) + '</p></section>' : '') +
         '<section class="sec"><span class="lbl">Acceso</span><span class="muted">Consultar el canal seguro. La app no guarda códigos.</span></section>' +
         '<section class="sec"><span class="lbl">¿Quién trabajó?</span><div class="chips">' + miembros.map(function (m) { var on = quien.indexOf(m) >= 0; return '<button class="chip ' + (on ? '' : 'off') + '" data-act="quien" data-c="' + esc(codigo) + '" data-n="' + esc(m) + '" aria-pressed="' + on + '">' + esc(m) + '</button>'; }).join('') + '<button class="chip off" data-act="quienOtro" data-c="' + esc(codigo) + '">+ Otra persona</button></div></section>' +
@@ -476,7 +479,7 @@
         : '<label class="f"><span class="lbl">Área</span><select class="fld" id="rArea">' + areas.map(function (a) { return '<option>' + esc(a) + '</option>'; }).join('') + '</select></label>' +
           '<label class="f"><span class="lbl">' + (t === 'falt' ? 'Qué falta' : 'Qué pasa') + '</span><textarea class="fld" id="rDesc" placeholder="' + (t === 'falt' ? 'Ej. 2 rollos de papel, jabón de trastes' : 'Ej. fuga bajo el lavabo, ventilador no enciende') + '"></textarea></label>' +
           (t === 'mant' ? '<label class="f"><span class="lbl">Prioridad</span><select class="fld" id="rPrio"><option>BAJO - LEVE</option><option selected>INTERMEDIO</option><option>URGENTE / GRAVE</option></select></label>' :
-            '<div class="sec"><span class="lbl">¿Quién lo repone?</span><div class="opt"><button data-act="rQuien" data-v="yo" class="' + (R.quien === 'yo' ? 'on' : '') + '">Lo compro yo</button><button data-act="rQuien" data-v="ops" class="' + (R.quien === 'ops' ? 'on' : '') + '">Que lo compre Operaciones</button></div><span class="muted">Si lo compras tú: hasta $500 de insumos básicos se aprueba solo. Sube el ticket después de comprar.</span></div>') +
+            '<div class="sec"><span class="lbl">¿Quién lo repone?</span><div class="opt"><button data-act="rQuien" data-v="yo" class="' + (R.quien === 'yo' ? 'on' : '') + '">Lo compro yo</button><button data-act="rQuien" data-v="ops" class="' + (R.quien === 'ops' ? 'on' : '') + '">Que lo compre Operaciones</button></div><span class="muted">Si lo compras tú: hasta $500 de insumos básicos se aprueba solo. Sube el ticket después de comprar' + (verPagos() ? ' desde Mi pago' : ' o entrégalo a tu equipo') + '.</span></div>') +
           '<div class="row" style="justify-content:flex-start">' + (R.foto ? '<img class="thumb" src="' + objURL(R.foto) + '" alt="">' : '') + '<button class="btn sec2 sm" data-act="rFoto">' + ICON.cam + (R.foto ? 'Repetir foto' : 'Tomar foto') + '</button></div>';
       pinta(top() + avisos() + '<main style="padding-bottom:150px"><div class="head"><span class="lbl">Reporte rápido' + (sv ? ' · ' + esc(sv.codigo) : '') + '</span><h1 class="disp">Mantenimiento y limpieza</h1></div>' +
         '<div class="seg" role="group" aria-label="Tipo de reporte">' + seg + '</div>' +
@@ -548,7 +551,7 @@
     else if (p[1] === 'fin' && p[2]) vistaCierre(p[2]);
     else if (p[1] === 'semana') vistaSemana(q);
     else if (p[1] === 'reportar') vistaReportar(q);
-    else if (p[1] === 'pago') vistaPago();
+    else if (p[1] === 'pago' && verPagos()) vistaPago();
     else vistaHoy();
     return new Promise(function (res) { setTimeout(res, 350); });
   }

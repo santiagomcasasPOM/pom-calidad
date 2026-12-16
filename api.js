@@ -143,7 +143,9 @@
     verificarCodigo: function (email, codigo) {
       if (C.DEMO) return espera(500).then(function () {
         if (!/^\d{6}$/.test(codigo)) throw new Error('codigo');
-        var u = Object.assign({}, demoDatos().usuario, { email: email });
+        var u = Object.assign({}, demoDatos().usuario, { email: email, verPagos: true });
+        // Demostración de una persona sin acceso a Mi pago: entrar con un correo que empiece con "sofia".
+        if (/^sofia/i.test(email)) Object.assign(u, { nombre: 'Sofía Valverdi', iniciales: 'SV', verPagos: false });
         return { token: 'demo', usuario: u };
       });
       return post('auth-verificar-codigo', { email: email, codigo: codigo }).then(function (r) {

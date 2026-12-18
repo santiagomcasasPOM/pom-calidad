@@ -129,7 +129,7 @@
     return Store.get('demoTarifas').then(function (d) {
       d = d || {};
       return lista.map(function (x) {
-        var p = d[x.equipo], t = p && p.estado === 'vigente' && p.tarifas[x.tipo];
+        var p = d[x.equipo], t = p && (p.estado === 'vigente' ? p.tarifas[x.tipo] : (p.acuerdo ? p.acuerdo.tarifas[x.tipo] : null));
         x.tarifa = u.verPagos === false ? null : (t && typeof t[x.tamano] === 'number' ? t[x.tamano] : null);
         return x;
       });
@@ -244,6 +244,11 @@
         if (accion === 'aprobar') {
           var h = new Date(); h.setFullYear(h.getFullYear() + 1); h.setDate(h.getDate() - 1);
           p.estado = 'vigente'; p.vigenteDesde = hoyISO(0); p.vigenteHasta = h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0') + '-' + String(h.getDate()).padStart(2, '0');
+          p.acuerdo = null; p.motivo = '';
+        } else if (accion === 'revision') {
+          // Se reabre con los montos actuales; el acuerdo vigente se sigue pagando hasta aprobar el nuevo.
+          p.acuerdo = { tarifas: JSON.parse(JSON.stringify(p.tarifas)), vigenteDesde: p.vigenteDesde, vigenteHasta: p.vigenteHasta };
+          p.estado = 'borrador'; p.motivo = comentario || ''; p.comentario = '';
         } else p.estado = 'cambios';
       });
       return post('tarifas-resolver', { equipo: equipo, accion: accion, comentario: comentario || '' });

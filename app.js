@@ -596,6 +596,7 @@
   function fechaLargaAnio(s) { var d = deISO(s); return d.getDate() + ' ' + MESES[d.getMonth()] + ' ' + d.getFullYear(); }
   function faltanTarifas(tipos, t) { var n = 0; tipos.forEach(function (x) { TAMANOS.forEach(function (z) { if (!(t[x] && t[x][z] > 0)) n++; }); }); return n; }
   function estadoTarifa(p) {
+    if (p.acuerdo && p.estado === 'borrador') return ['Revisión pedida', 'revisar'];
     return { borrador: ['Sin enviar', ''], enviada: ['En revisión', 'revisar'], cambios: ['Cambios pedidos', 'revisar'], vigente: ['Acuerdo vigente', 'hecho'] }[p.estado] || [p.estado, ''];
   }
   function tablaTarifas(d, t, editable, porHora) {
@@ -620,10 +621,13 @@
       var p = d.propuesta, editable = p.estado === 'borrador' || p.estado === 'cambios';
       T = { d: d, t: JSON.parse(JSON.stringify(p.tarifas || {})) };
       var e = estadoTarifa(p), aviso = '';
-      if (p.estado === 'borrador') aviso = '<div class="card" style="border-top:2px solid var(--cenote)"><span style="font-size:15px">Escribe cuánto cobra el equipo por cada servicio terminado, según el tamaño.</span><span class="muted">Cualquiera del equipo puede completarla y se guarda sola. Cuando la envíen, coordinación la revisa y, si la aprueba, queda como acuerdo por un año.</span></div>';
+      if (p.estado === 'borrador' && !p.acuerdo) aviso = '<div class="card" style="border-top:2px solid var(--cenote)"><span class="lbl">Configuración inicial · se hace una vez</span><span style="font-size:15px">Escribe cuánto cobra el equipo por cada servicio terminado, según el tamaño.</span><span class="muted">Cualquiera del equipo puede completarla y se guarda sola. Cuando la envíen, coordinación la revisa y, si la aprueba, queda como acuerdo por un año. Después solo se vuelve a abrir en la renovación anual o si se pide revisarla.</span></div>';
+      var enRevision = p.acuerdo && (p.estado === 'borrador' || p.estado === 'cambios' || p.estado === 'enviada');
+      if (enRevision && p.estado === 'borrador') aviso = '<div class="card" style="border-top:2px solid var(--laton)"><span class="lbl">Revisión de tarifas</span><span style="font-size:15px">' + esc(p.motivo || 'Renovación anual del acuerdo.') + '</span><span class="muted">Los montos de abajo son los del acuerdo actual: cambien solo lo que haga falta y envíen. Mientras tanto se sigue pagando el acuerdo vigente hasta el ' + esc(fechaLargaAnio(p.acuerdo.vigenteHasta)) + '.</span></div>';
       if (p.estado === 'cambios') aviso = '<div class="ai crit"><span class="lbl" style="color:var(--tinta)">Coordinación pidió cambios</span><p style="margin:0">' + esc(p.comentario || 'Revisen los montos y vuelvan a enviarla.') + '</p></div>';
       if (p.estado === 'enviada') aviso = '<div class="card" style="background:var(--miel-t);border:0"><span style="font-size:15px">Enviada por ' + esc(p.enviadaPor || 'el equipo') + (p.fechaEnvio ? ' el ' + esc(fechaCorta(p.fechaEnvio)) : '') + '.</span><span class="muted" style="color:var(--tinta)">Coordinación la está revisando. Mientras tanto no se puede editar.</span></div>';
       if (p.estado === 'vigente') aviso = '<div class="card" style="border-top:2px solid var(--cenote)"><span style="font-size:15px">Acuerdo vigente del ' + esc(fechaLargaAnio(p.vigenteDesde)) + ' al ' + esc(fechaLargaAnio(p.vigenteHasta)) + '.</span><span class="muted">Estos montos se usan en Mi pago y en la liquidación de cada viernes.</span></div>';
+      if (enRevision && p.estado !== 'borrador') aviso += '<span class="muted">Mientras tanto se sigue pagando el acuerdo vigente hasta el ' + esc(fechaLargaAnio(p.acuerdo.vigenteHasta)) + '.</span>';
       var falta = faltanTarifas(d.tipos, T.t);
       pinta(top({ back: '#/pago', sup: nombreEquipo(p.equipo), titulo: 'Tarifas del equipo' }) + avisos() +
         '<main' + (editable ? ' style="padding-bottom:130px"' : '') + '><div class="head"><span class="lbl">' + esc(nombreEquipo(p.equipo)) + ' · <span class="pill ' + e[1] + '">' + e[0] + '</span></span><h1 class="disp">Tarifas</h1></div>' +
@@ -654,9 +658,10 @@
     API.tarifas().then(function (d) {
       var h = d.equipos.map(function (p) {
         var e = estadoTarifa(p), cuerpo = '';
-        if (p.estado === 'borrador') cuerpo = '<span class="muted">El equipo todavía no envía su propuesta.</span>';
+        if (p.estado === 'borrador') cuerpo = '<span class="muted">' + (p.acuerdo ? 'Revisión pedida: ' + esc(p.motivo || 'renovación anual') + '. El equipo todavía no envía la propuesta; se sigue pagando el acuerdo vigente hasta el ' + esc(fechaLargaAnio(p.acuerdo.vigenteHasta)) + '.' : 'Configuración inicial: el equipo todavía no envía su propuesta.') + '</span>';
         if (p.estado === 'cambios') cuerpo = '<span class="muted">Pediste cambios: ' + esc(p.comentario || '') + '</span>';
         if (p.estado === 'enviada' || p.estado === 'vigente') cuerpo = '<span class="muted">' + (p.estado === 'enviada' ? 'Enviada por ' + esc(p.enviadaPor || 'el equipo') + (p.fechaEnvio ? ' el ' + esc(fechaCorta(p.fechaEnvio)) : '') + '. Debajo de cada monto, lo que equivale por hora estándar.' : 'Acuerdo vigente del ' + esc(fechaLargaAnio(p.vigenteDesde)) + ' al ' + esc(fechaLargaAnio(p.vigenteHasta)) + '.') + '</span>' + tablaTarifas(d, p.tarifas || {}, false, true);
+        if (p.estado === 'vigente') cuerpo += '<button class="btn sec2" data-act="tarRevision" data-e="' + esc(p.equipo) + '">Pedir revisión de tarifas</button><span class="muted" style="font-size:12px">La renovación se abre sola 30 días antes del vencimiento.</span>';
         if (p.estado === 'enviada') cuerpo += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn sec2" data-act="tarCambios" data-e="' + esc(p.equipo) + '">Pedir cambios</button><button class="btn" data-act="tarAprobar" data-e="' + esc(p.equipo) + '">Aprobar</button></div>';
         return '<section class="sec" style="gap:10px"><div class="row"><span class="lbl">' + esc(nombreEquipo(p.equipo)) + '</span><span class="pill ' + e[1] + '">' + e[0] + '</span></div>' + cuerpo + '</section>';
       }).join('');
@@ -668,6 +673,12 @@
     dialogo({ titulo: 'Aprobar acuerdo por un año', texto: nombreEquipo(d.e) + ': los montos quedan vigentes desde hoy hasta el ' + h.getDate() + ' ' + MESES[h.getMonth()] + ' ' + h.getFullYear() + ' y se usan en la liquidación de cada viernes.', aceptar: 'Aprobar' }).then(function (ok) {
       if (!ok) return;
       API.tarifasResolver(d.e, 'aprobar').then(function () { toast('Acuerdo aprobado.'); render(); }).catch(function () { toast('No se pudo guardar. Intenta de nuevo.'); });
+    });
+  };
+  ACT.tarRevision = function (d) {
+    dialogo({ titulo: 'Pedir revisión a ' + nombreEquipo(d.e), texto: 'Se reabre la tabla con los montos actuales. El acuerdo vigente se sigue pagando hasta que apruebes el nuevo.', campo: true, placeholder: 'Ej. Revisemos Profunda por el cambio de insumos', aceptar: 'Pedir revisión' }).then(function (c) {
+      if (!c) return;
+      API.tarifasResolver(d.e, 'revision', c).then(function () { toast('Revisión pedida al equipo.'); render(); }).catch(function () { toast('No se pudo guardar. Intenta de nuevo.'); });
     });
   };
   ACT.tarCambios = function (d) {
@@ -685,7 +696,8 @@
         return n ? '<a class="card" href="#/tarifas" style="border-top:2px solid var(--laton)"><span style="font-size:15px">' + n + ' propuesta' + (n > 1 ? 's' : '') + ' de tarifas por revisar</span><span class="muted">Aprobar o pedir cambios →</span></a>' : '';
       }
       var p = d.propuesta;
-      if (p.estado === 'borrador') return '<a class="card" href="#/tarifas" style="border-top:2px solid var(--laton)"><span style="font-size:15px">Falta enviar la propuesta de tarifas del equipo</span><span class="muted">Completar y enviar →</span></a>';
+      if (p.estado === 'borrador' && p.acuerdo) return '<a class="card" href="#/tarifas" style="border-top:2px solid var(--laton)"><span style="font-size:15px">Revisión de tarifas pedida</span><span class="muted">Revisar los montos y enviar →</span></a>';
+      if (p.estado === 'borrador') return '<a class="card" href="#/tarifas" style="border-top:2px solid var(--laton)"><span style="font-size:15px">Configuración inicial: falta enviar las tarifas del equipo</span><span class="muted">Se hace una vez · completar y enviar →</span></a>';
       if (p.estado === 'cambios') return '<a class="card" href="#/tarifas" style="border-top:2px solid var(--palo)"><span style="font-size:15px">Coordinación pidió cambios en las tarifas</span><span class="muted">Ver comentario y corregir →</span></a>';
       return '';
     }).catch(function () { return ''; });

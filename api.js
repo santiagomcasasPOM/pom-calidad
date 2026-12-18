@@ -146,6 +146,8 @@
         var u = Object.assign({}, demoDatos().usuario, { email: email, verPagos: true });
         // Demostración de una persona sin acceso a Mi pago: entrar con un correo que empiece con "sofia".
         if (/^sofia/i.test(email)) Object.assign(u, { nombre: 'Sofía Valverdi', iniciales: 'SV', verPagos: false });
+        // Demostración de coordinación: entrar con un correo @pom-rentals.com.
+        if (/@pom-rentals\.com$/i.test(email)) Object.assign(u, { nombre: 'Coordinación POM', iniciales: 'CO', equipo: 'Coordinación', rol: 'coordinador' });
         return { token: 'demo', usuario: u };
       });
       return post('auth-verificar-codigo', { email: email, codigo: codigo }).then(function (r) {
@@ -179,6 +181,23 @@
           compras: [], pendientes: [{ propiedad: 'Paramar Black 12', detalle: 'En revisión: la IA marcó un crítico antes de una llegada.' }] };
       });
       return getJSON('mi-pago');
+    },
+
+    // Indicadores: el servidor filtra por nivel de acceso; la app solo pinta lo que recibe.
+    indicadores: function (periodo) {
+      if (C.DEMO) return espera(250).then(function () {
+        var u = (sesion && sesion.usuario) || {}, mes = periodo === 'mes', coord = u.rol === 'coordinador';
+        var r = { periodo: mes ? 'Diciembre 2026' : 'Semana 51 · vie 11 – jue 17 dic',
+          publico: { servicios: mes ? 118 : 31, puntaje: 9.2, aTiempo: 94, criticosCorregidos: 88, listasHoy: 4, programadasHoy: 6 },
+          equipo: null, coordinacion: null };
+        if (!coord) r.equipo = { nombre: u.equipo || 'Limpi-Ar', servicios: mes ? 71 : 19, puntaje: 9.4, aTiempo: 96, criticosCorregidos: 91 };
+        else r.coordinacion = {
+          equipos: [{ nombre: 'Limpi-Ar', servicios: mes ? 71 : 19, puntaje: 9.4, aTiempo: 96 }, { nombre: 'K Team', servicios: mes ? 44 : 11, puntaje: 8.9, aTiempo: 91 }, { nombre: 'Tercerizados', servicios: mes ? 3 : 1, puntaje: 9.0, aTiempo: 100 }],
+          propiedadesBajas: [{ propiedad: 'Paramar Black 12', puntaje: 7.8 }, { propiedad: 'Aldea Thai 305', puntaje: 8.3 }],
+          excepcionesAbiertas: 2, tiempoVsEstandar: 6, costoExterno: null };
+        return r;
+      });
+      return getJSON('indicadores', { periodo: periodo });
     },
 
     // Acciones que esperan a tener señal si hace falta

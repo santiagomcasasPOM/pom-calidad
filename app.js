@@ -48,6 +48,7 @@
     hoy: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg>',
     sem: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="4" y="5" width="16" height="15"/><path d="M4 9h16M8 3v4M16 3v4"/></svg>',
     rep: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M14.5 5.5a4 4 0 0 0 4.9 4.9L11 18.8 7.2 15l8.4-8.4"/><path d="M4 20l3.2-3.2"/></svg>',
+    ind: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4 20h16"/><rect x="5" y="12" width="3" height="6"/><rect x="10.5" y="7" width="3" height="11"/><rect x="16" y="10" width="3" height="8"/></svg>',
     pago: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="6" width="18" height="12"/><circle cx="12" cy="12" r="2.5"/></svg>',
     back: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
     cam: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>'
@@ -136,8 +137,8 @@
   // Algunas personas no ven montos ni la sección Mi pago (campo "Ver pagos" en Usuarios).
   function verPagos() { return !S.usuario || S.usuario.verPagos !== false; }
   function tabs(on) {
-    var t = [['#/hoy', 'hoy', 'Hoy'], ['#/semana', 'sem', 'Semana'], ['#/reportar', 'rep', 'Reportar']];
-    if (verPagos()) t.push(['#/pago', 'pago', 'Mi pago']);
+    var t = [['#/hoy', 'hoy', 'Hoy'], ['#/semana', 'sem', 'Semana'], ['#/reportar', 'rep', 'Reportar'], ['#/indicadores', 'ind', 'Indicadores']];
+    if (verPagos() && S.usuario.rol !== 'coordinador') t.push(['#/pago', 'pago', 'Mi pago']);
     return '<nav class="tabs" style="grid-template-columns:repeat(' + t.length + ',1fr)">' + t.map(function (x) { return '<a href="' + x[0] + '" class="' + (on === x[1] ? 'on' : '') + '">' + ICON[x[1]] + '<span>' + x[2] + '</span></a>'; }).join('') + '</nav>';
   }
   function etiqueta(sv) {
@@ -533,6 +534,53 @@
     });
   };
 
+  // ---------- Indicadores ----------
+  // El servidor decide qué bloques manda según el nivel de acceso: "publico" a todos,
+  // "equipo" a operativos y tercerizados (solo su equipo), "coordinacion" solo a coordinadores.
+  // Nunca hay indicadores por persona. La app muestra lo que llega y nada más.
+  function vistaIndicadores(q) {
+    var per = q.p === 'mes' ? 'mes' : 'semana';
+    cargando();
+    API.indicadores(per).then(function (d) {
+      var pct = function (n) { return typeof n === 'number' ? Math.round(n) + '%' : '—'; };
+      var num = function (n) { return typeof n === 'number' ? n.toLocaleString('es-MX') : '—'; };
+      var pts = function (n) { return typeof n === 'number' ? n.toFixed(1).replace('.', ',') : '—'; };
+      var tablero = function (x) {
+        return '<div class="kpis" style="grid-template-columns:1fr 1fr">' +
+          '<div><b>' + num(x.servicios) + '</b><span>servicios terminados</span></div>' +
+          '<div><b>' + pts(x.puntaje) + '</b><span>puntaje promedio (de 10)</span></div>' +
+          '<div><b>' + pct(x.aTiempo) + '</b><span>listos 1 h antes de la llegada</span></div>' +
+          '<div><b>' + pct(x.criticosCorregidos) + '</b><span>críticos corregidos en sitio</span></div></div>';
+      };
+      var seg = [['semana', 'Esta semana'], ['mes', 'Este mes']].map(function (x) { return '<button data-act="indPer" data-v="' + x[0] + '" class="' + (per === x[0] ? 'on' : '') + '" aria-pressed="' + (per === x[0]) + '">' + x[1] + '</button>'; }).join('');
+      var h = top() + avisos() + '<main><div class="head"><span class="lbl">' + esc(d.periodo || '') + '</span><h1 class="disp">Indicadores</h1></div>' +
+        '<div class="seg" role="group" aria-label="Periodo">' + seg + '</div>';
+      if (d.publico) {
+        var pu = d.publico;
+        h += '<section class="sec"><span class="lbl">Toda la operación POM Living</span>' + tablero(pu) +
+          (typeof pu.listasHoy === 'number' ? '<div class="card"><div class="row"><span style="font-size:14px">Propiedades listas hoy</span><span style="font-size:20px;font-weight:300">' + pu.listasHoy + ' de ' + num(pu.programadasHoy) + '</span></div><div class="bar"><i style="width:' + (pu.programadasHoy ? Math.round(100 * pu.listasHoy / pu.programadasHoy) : 0) + '%"></i></div></div>' : '') + '</section>';
+      }
+      if (d.equipo) {
+        h += '<section class="sec"><span class="lbl">Tu equipo · ' + esc(d.equipo.nombre) + '</span>' + tablero(d.equipo) +
+          '<span class="muted">Son los números del equipo completo, no de cada persona.</span></section>';
+      }
+      if (d.coordinacion) {
+        var c = d.coordinacion;
+        h += '<section class="sec"><span class="lbl">Solo coordinación · comparación entre equipos</span><div class="list">' +
+          '<div style="display:grid;grid-template-columns:1fr 56px 56px 64px;gap:8px;font-size:12px;color:var(--suave)"><span>Equipo</span><span>Serv.</span><span>Puntaje</span><span>A tiempo</span></div>' +
+          (c.equipos || []).map(function (e) { return '<div style="display:grid;grid-template-columns:1fr 56px 56px 64px;gap:8px;font-size:14px;font-variant-numeric:tabular-nums"><span>' + esc(e.nombre) + '</span><span>' + num(e.servicios) + '</span><span>' + pts(e.puntaje) + '</span><span>' + pct(e.aTiempo) + '</span></div>'; }).join('') + '</div></section>';
+        if (c.propiedadesBajas && c.propiedadesBajas.length) h += '<section class="sec"><span class="lbl">Propiedades con puntaje más bajo</span><div class="list">' + c.propiedadesBajas.map(function (x) { return '<div class="row"><span style="font-size:14px">' + esc(x.propiedad) + '</span><span class="muted">' + pts(x.puntaje) + '</span></div>'; }).join('') + '</div></section>';
+        h += '<section class="sec"><span class="lbl">Para atender</span><div class="list">' +
+          '<div class="row"><span style="font-size:14px">Excepciones abiertas</span><span class="muted">' + num(c.excepcionesAbiertas) + '</span></div>' +
+          '<div class="row"><span style="font-size:14px">Tiempo real vs. estándar</span><span class="muted">' + (typeof c.tiempoVsEstandar === 'number' ? (c.tiempoVsEstandar > 0 ? '+' : '') + Math.round(c.tiempoVsEstandar) + '%' : '—') + '</span></div>' +
+          '<div class="row"><span style="font-size:14px">Costo de limpieza externa</span><span class="muted">' + (typeof c.costoExterno === 'number' ? '$' + c.costoExterno.toLocaleString('es-MX') + ' MXN' : 'Tarifas pendientes') + '</span></div></div></section>';
+      }
+      h += '</main>' + tabs('ind');
+      pinta(h);
+    }).catch(error);
+  }
+  ACT.indPer = function (d) { ir('#/indicadores' + (d.v === 'mes' ? '?p=mes' : '')); };
+
   // ---------- navegación ----------
   ACT.atras = function (d) { ir(d.h); };
   ACT.recargar = function () { render(); };
@@ -552,6 +600,7 @@
     else if (p[1] === 'semana') vistaSemana(q);
     else if (p[1] === 'reportar') vistaReportar(q);
     else if (p[1] === 'pago' && verPagos()) vistaPago();
+    else if (p[1] === 'indicadores') vistaIndicadores(q);
     else vistaHoy();
     return new Promise(function (res) { setTimeout(res, 350); });
   }

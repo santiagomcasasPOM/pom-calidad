@@ -117,6 +117,7 @@
     var d = demoDatos(), u = (sesion && sesion.usuario) || {};
     if (u.rol === 'tercerizado') return d.serviciosTerc;
     if (u.rol === 'coordinador') return d.servicios.concat(d.serviciosK, d.serviciosTerc);
+    if (u.equipo === 'Kaoba Team') return d.serviciosK;
     return d.servicios;
   }
   var TIPOS_TARIFA = ['Refresh', 'Check-in', 'Check-out', 'Check-out + Check-in', 'Profunda', 'Limpieza general con huésped'];
@@ -186,6 +187,8 @@
         if (/^sofia/i.test(email)) Object.assign(u, { nombre: 'Sofía Valverdi', iniciales: 'SV', verPagos: false });
         // Demostración de K Team: entrar con un correo que empiece con "guada".
         if (/^guada/i.test(email)) Object.assign(u, { nombre: 'Guadalupe Darritchon', iniciales: 'GD', equipo: 'Kaoba Team', miembros: ['Guadalupe', 'Jesica'] });
+        if (/^jesica/i.test(email)) Object.assign(u, { nombre: 'Jesica Ferrari', iniciales: 'JF', equipo: 'Kaoba Team', miembros: ['Guadalupe', 'Jesica'] });
+        if (/^gisella/i.test(email)) Object.assign(u, { nombre: 'Gisella Fredez', iniciales: 'GF' });
         // Demostración de un tercerizado: entrar con un correo que empiece con "sanit".
         if (/^sanit/i.test(email)) Object.assign(u, { nombre: 'Sanit Solutions', iniciales: 'SS', equipo: 'Sanit Solutions', rol: 'tercerizado', miembros: ['Sanit Solutions'] });
         // Demostración de coordinación: entrar con un correo @pom-rentals.com.

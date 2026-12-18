@@ -196,7 +196,8 @@
   function vistaHoy() {
     cargando();
     var d = hoy();
-    API.plan(d, d).then(function (r) { return marcarTerminados(r.servicios); }).then(function (lista) {
+    var aviso = '';
+    avisoTarifas().then(function (a) { aviso = a; return API.plan(d, d); }).then(function (r) { return marcarTerminados(r.servicios); }).then(function (lista) {
       var ss = lista.sort(function (a, b) { return a.inicio < b.inicio ? -1 : 1; });
       return Promise.all(ss.map(function (sv) { return borrador(sv.codigo).then(function (b) { sv._b = b; return sv; }); }));
     }).then(function (ss) {
@@ -210,9 +211,9 @@
         return '<a class="card" href="#/s/' + esc(sv.codigo) + '"><div class="row"><span class="muted">' + esc(sv.inicio) + ' – ' + esc(sv.fin) + '</span>' + estadoPill(sv._b.iniciado && sv.estado === 'PROGRAMADO' ? Object.assign({}, sv, { estado: 'EN CURSO' }) : sv) + '</div>' +
           '<span class="prop">' + esc(sv.propiedad) + '</span><div class="wrap"><span class="tag tipo">' + esc(sv.tipo) + '</span>' + (esCoord() && sv.equipo ? '<span class="tag">' + esc(sv.equipo === 'Kaoba Team' ? 'K Team' : sv.equipo) + '</span>' : '') + etiqueta(sv) + '</div>' + progreso + '</a>';
       }).join('') || '<div class="card"><span class="muted">No tienes servicios hoy.</span></div>';
-      pinta(top() + avisos() + '<main><div class="head"><span class="lbl">' + esc(fechaLarga(d)) + ' · ' + esc(S.usuario.equipo) + '</span><h1 class="disp">Hoy</h1></div>' +
+      pinta(top() + avisos() + '<main><div class="head"><span class="lbl">' + esc(fechaLarga(d)) + ' · ' + esc(nombreEquipo(S.usuario.equipo)) + '</span><h1 class="disp">Hoy</h1></div>' +
         '<div class="kpis"' + (verPagos() ? '' : ' style="grid-template-columns:1fr 1fr"') + '><div><b>' + activos.length + '</b><span>servicios</span></div><div><b>' + llegan + '</b><span>llegan hoy</span></div>' + (verPagos() ? '<div><b>' + cobro + '</b><span>' + (esCoord() ? 'costo externo hoy' : 'a cobrar hoy') + '</span></div>' : '') + '</div>' +
-        lista + '</main>' + tabs('hoy'));
+        aviso + lista + '</main>' + tabs('hoy'));
     }).catch(error);
   }
 
@@ -522,6 +523,7 @@
         '<section class="sec"><span class="lbl">Servicios aprobados</span><div class="list">' + p.servicios.map(function (s) { return '<div style="display:grid;grid-template-columns:1fr auto;gap:2px 10px"><span style="font-size:14px">' + esc(s.propiedad) + '</span><span class="muted">' + monto(s.monto) + '</span><span class="muted" style="font-size:12px">' + esc(s.tipo + ' · ' + (s.tamano || '') + ' · ' + fechaCorta(s.fechaISO)) + '</span></div>'; }).join('') + '</div></section>' +
         (p.compras.length ? '<section class="sec"><span class="lbl">Compras a reembolsar</span><div class="list">' + p.compras.map(function (c) { return '<div class="row"><span style="font-size:14px">' + esc(c.descripcion) + '</span><span class="muted">' + monto(c.monto) + '</span></div>'; }).join('') + '</div></section>' : '') +
         (p.pendientes.length ? '<section class="sec"><span class="lbl">Pasan a la próxima semana</span>' + p.pendientes.map(function (x) { return '<div class="card" style="background:var(--miel-t);border:0"><span style="font-size:14px">' + esc(x.propiedad) + '</span><span class="muted" style="color:var(--tinta)">' + esc(x.detalle) + '</span></div>'; }).join('') + '</section>' : '') +
+        (puedeTarifas() ? '<a class="card" href="#/tarifas"><div class="row"><span style="font-size:15px">Tarifas del equipo</span><span class="muted">Ver →</span></div><span class="muted">Propuesta de montos por servicio y tamaño, y el acuerdo vigente.</span></a>' : '') +
         '<section class="sec"><span class="lbl">Compras que hiciste</span><span class="muted">Si compraste algo para una propiedad, sube la foto del ticket para que se te reembolse el viernes.</span><button class="btn sec2" data-act="ticket">' + ICON.cam + 'Subir ticket de compra</button></section>' +
         '</main>' + tabs('pago'));
     }).catch(error);
@@ -572,6 +574,7 @@
           (c.equipos || []).map(function (e) { return '<div style="display:grid;grid-template-columns:1fr 56px 56px 64px;gap:8px;font-size:14px;font-variant-numeric:tabular-nums"><span>' + esc(e.nombre) + '</span><span>' + num(e.servicios) + '</span><span>' + pts(e.puntaje) + '</span><span>' + pct(e.aTiempo) + '</span></div>'; }).join('') + '</div></section>';
         if (c.propiedadesBajas && c.propiedadesBajas.length) h += '<section class="sec"><span class="lbl">Propiedades con puntaje más bajo</span><div class="list">' + c.propiedadesBajas.map(function (x) { return '<div class="row"><span style="font-size:14px">' + esc(x.propiedad) + '</span><span class="muted">' + pts(x.puntaje) + '</span></div>'; }).join('') + '</div></section>';
         h += '<section class="sec"><span class="lbl">Para atender</span><div class="list">' +
+          '<a class="row" href="#/tarifas" style="text-decoration:none;color:var(--tinta)"><span style="font-size:14px">Tarifas de equipos</span><span class="muted">Ver →</span></a>' +
           '<div class="row"><span style="font-size:14px">Excepciones abiertas</span><span class="muted">' + num(c.excepcionesAbiertas) + '</span></div>' +
           '<div class="row"><span style="font-size:14px">Tiempo real vs. estándar</span><span class="muted">' + (typeof c.tiempoVsEstandar === 'number' ? (c.tiempoVsEstandar > 0 ? '+' : '') + Math.round(c.tiempoVsEstandar) + '%' : '—') + '</span></div>' +
           '<div class="row"><span style="font-size:14px">Costo de limpieza externa</span><span class="muted">' + (typeof c.costoExterno === 'number' ? '$' + c.costoExterno.toLocaleString('es-MX') + ' MXN' : 'Tarifas pendientes') + '</span></div></div></section>';
@@ -581,6 +584,112 @@
     }).catch(error);
   }
   ACT.indPer = function (d) { ir('#/indicadores' + (d.v === 'mes' ? '?p=mes' : '')); };
+
+  // ---------- Tarifas del equipo ----------
+  // Proponen las personas del equipo que ven pagos; coordinación aprueba un acuerdo por un año.
+  var TAMANOS = ['S', 'M', 'L', 'XL'];
+  var T = null; // propuesta en edición
+  function puedeTarifas() { return !!S.usuario && S.usuario.rol === 'operativo' && verPagos(); }
+  function nombreEquipo(e) { return e === 'Kaoba Team' ? 'K Team' : e; }
+  function plata(n) { return typeof n === 'number' ? '$' + n.toLocaleString('es-MX') : '—'; }
+  function horas(h) { return typeof h === 'number' ? String(h).replace('.', ',') + ' h' : ''; }
+  function fechaLargaAnio(s) { var d = deISO(s); return d.getDate() + ' ' + MESES[d.getMonth()] + ' ' + d.getFullYear(); }
+  function faltanTarifas(tipos, t) { var n = 0; tipos.forEach(function (x) { TAMANOS.forEach(function (z) { if (!(t[x] && t[x][z] > 0)) n++; }); }); return n; }
+  function estadoTarifa(p) {
+    return { borrador: ['Sin enviar', ''], enviada: ['En revisión', 'revisar'], cambios: ['Cambios pedidos', 'revisar'], vigente: ['Acuerdo vigente', 'hecho'] }[p.estado] || [p.estado, ''];
+  }
+  function tablaTarifas(d, t, editable, porHora) {
+    return d.tipos.map(function (x) {
+      var dur = (d.duraciones || {})[x] || [];
+      return '<div class="card" style="gap:8px"><span style="font-size:15px;font-weight:500">' + esc(x) + '</span><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">' +
+        TAMANOS.map(function (z, i) {
+          var v = t[x] && t[x][z];
+          var cab = '<span class="muted" style="font-size:12px">' + z + (dur[i] ? ' · ' + horas(dur[i]) : '') + '</span>';
+          if (editable) return '<label style="display:flex;flex-direction:column;gap:2px">' + cab + '<input class="fld" style="padding:8px;min-height:42px;font-variant-numeric:tabular-nums" inputmode="numeric" placeholder="$" aria-label="' + esc(x + ' tamaño ' + z) + '" data-in="tarifa" data-t="' + esc(x) + '" data-z="' + z + '" value="' + (v > 0 ? v : '') + '"></label>';
+          return '<div style="display:flex;flex-direction:column;gap:2px">' + cab + '<span style="font-size:15px;font-variant-numeric:tabular-nums">' + plata(v) + '</span>' + (porHora && v > 0 && dur[i] ? '<span class="muted" style="font-size:12px">' + plata(Math.round(v / dur[i])) + '/h</span>' : '') + '</div>';
+        }).join('') + '</div></div>';
+    }).join('');
+  }
+  var LEYENDA = '<span class="muted">Tamaños: S estudio o 1 recámara · M 2 · L 3 · XL 4 o más. Las horas son la duración estándar de cada servicio. Montos en MXN por servicio terminado, sin importar cuántas personas trabajen.</span>';
+
+  function vistaTarifas() {
+    if (esCoord()) return vistaTarifasCoord();
+    if (!puedeTarifas()) return ir('#/hoy');
+    cargando();
+    API.tarifas().then(function (d) {
+      var p = d.propuesta, editable = p.estado === 'borrador' || p.estado === 'cambios';
+      T = { d: d, t: JSON.parse(JSON.stringify(p.tarifas || {})) };
+      var e = estadoTarifa(p), aviso = '';
+      if (p.estado === 'borrador') aviso = '<div class="card" style="border-top:2px solid var(--cenote)"><span style="font-size:15px">Escribe cuánto cobra el equipo por cada servicio terminado, según el tamaño.</span><span class="muted">Cualquiera del equipo puede completarla y se guarda sola. Cuando la envíen, coordinación la revisa y, si la aprueba, queda como acuerdo por un año.</span></div>';
+      if (p.estado === 'cambios') aviso = '<div class="ai crit"><span class="lbl" style="color:var(--tinta)">Coordinación pidió cambios</span><p style="margin:0">' + esc(p.comentario || 'Revisen los montos y vuelvan a enviarla.') + '</p></div>';
+      if (p.estado === 'enviada') aviso = '<div class="card" style="background:var(--miel-t);border:0"><span style="font-size:15px">Enviada por ' + esc(p.enviadaPor || 'el equipo') + (p.fechaEnvio ? ' el ' + esc(fechaCorta(p.fechaEnvio)) : '') + '.</span><span class="muted" style="color:var(--tinta)">Coordinación la está revisando. Mientras tanto no se puede editar.</span></div>';
+      if (p.estado === 'vigente') aviso = '<div class="card" style="border-top:2px solid var(--cenote)"><span style="font-size:15px">Acuerdo vigente del ' + esc(fechaLargaAnio(p.vigenteDesde)) + ' al ' + esc(fechaLargaAnio(p.vigenteHasta)) + '.</span><span class="muted">Estos montos se usan en Mi pago y en la liquidación de cada viernes.</span></div>';
+      var falta = faltanTarifas(d.tipos, T.t);
+      pinta(top({ back: '#/pago', sup: nombreEquipo(p.equipo), titulo: 'Tarifas del equipo' }) + avisos() +
+        '<main' + (editable ? ' style="padding-bottom:130px"' : '') + '><div class="head"><span class="lbl">' + esc(nombreEquipo(p.equipo)) + ' · <span class="pill ' + e[1] + '">' + e[0] + '</span></span><h1 class="disp">Tarifas</h1></div>' +
+        aviso + LEYENDA + tablaTarifas(d, T.t, editable, false) + '</main>' +
+        (editable ? '<div class="foot"><button class="btn" data-act="tarEnviar" id="tarBtn"' + (falta ? ' disabled' : '') + '>Enviar propuesta de tarifas</button><span class="muted" id="tarFalta">' + (falta ? 'Faltan ' + falta + ' montos.' : 'Lista para enviar.') + '</span></div>' : tabs('pago')));
+    }).catch(error);
+  }
+  var tarTimer = null;
+  IN.tarifa = function (d, el) {
+    if (!T) return;
+    var n = parseInt(String(el.value).replace(/[^0-9]/g, ''), 10);
+    T.t[d.t] = T.t[d.t] || {}; T.t[d.t][d.z] = n > 0 ? n : null;
+    var falta = faltanTarifas(T.d.tipos, T.t), b = document.getElementById('tarBtn'), f = document.getElementById('tarFalta');
+    if (b) b.disabled = !!falta; if (f) f.textContent = falta ? 'Faltan ' + falta + ' montos.' : 'Lista para enviar.';
+    clearTimeout(tarTimer); tarTimer = setTimeout(function () { API.tarifasGuardar(T.t).catch(function () {}); }, 800);
+  };
+  ACT.tarEnviar = function () {
+    if (!T || faltanTarifas(T.d.tipos, T.t)) return toast('Completa todos los montos.');
+    dialogo({ titulo: 'Enviar propuesta de tarifas', texto: 'Coordinación la revisa. Hasta que responda, no se puede editar.', aceptar: 'Enviar' }).then(function (ok) {
+      if (!ok) return;
+      clearTimeout(tarTimer);
+      API.tarifasEnviar(T.t).then(function () { toast('Propuesta enviada.'); render(); }).catch(function () { toast('No se pudo enviar. Revisa la señal e intenta de nuevo.'); });
+    });
+  };
+
+  function vistaTarifasCoord() {
+    cargando();
+    API.tarifas().then(function (d) {
+      var h = d.equipos.map(function (p) {
+        var e = estadoTarifa(p), cuerpo = '';
+        if (p.estado === 'borrador') cuerpo = '<span class="muted">El equipo todavía no envía su propuesta.</span>';
+        if (p.estado === 'cambios') cuerpo = '<span class="muted">Pediste cambios: ' + esc(p.comentario || '') + '</span>';
+        if (p.estado === 'enviada' || p.estado === 'vigente') cuerpo = '<span class="muted">' + (p.estado === 'enviada' ? 'Enviada por ' + esc(p.enviadaPor || 'el equipo') + (p.fechaEnvio ? ' el ' + esc(fechaCorta(p.fechaEnvio)) : '') + '. Debajo de cada monto, lo que equivale por hora estándar.' : 'Acuerdo vigente del ' + esc(fechaLargaAnio(p.vigenteDesde)) + ' al ' + esc(fechaLargaAnio(p.vigenteHasta)) + '.') + '</span>' + tablaTarifas(d, p.tarifas || {}, false, true);
+        if (p.estado === 'enviada') cuerpo += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn sec2" data-act="tarCambios" data-e="' + esc(p.equipo) + '">Pedir cambios</button><button class="btn" data-act="tarAprobar" data-e="' + esc(p.equipo) + '">Aprobar</button></div>';
+        return '<section class="sec" style="gap:10px"><div class="row"><span class="lbl">' + esc(nombreEquipo(p.equipo)) + '</span><span class="pill ' + e[1] + '">' + e[0] + '</span></div>' + cuerpo + '</section>';
+      }).join('');
+      pinta(top() + avisos() + '<main><div class="head"><span class="lbl">Coordinación</span><h1 class="disp">Tarifas de equipos</h1></div>' + LEYENDA + h + '</main>' + tabs('ind'));
+    }).catch(error);
+  }
+  ACT.tarAprobar = function (d) {
+    var h = new Date(); h.setFullYear(h.getFullYear() + 1); h.setDate(h.getDate() - 1);
+    dialogo({ titulo: 'Aprobar acuerdo por un año', texto: nombreEquipo(d.e) + ': los montos quedan vigentes desde hoy hasta el ' + h.getDate() + ' ' + MESES[h.getMonth()] + ' ' + h.getFullYear() + ' y se usan en la liquidación de cada viernes.', aceptar: 'Aprobar' }).then(function (ok) {
+      if (!ok) return;
+      API.tarifasResolver(d.e, 'aprobar').then(function () { toast('Acuerdo aprobado.'); render(); }).catch(function () { toast('No se pudo guardar. Intenta de nuevo.'); });
+    });
+  };
+  ACT.tarCambios = function (d) {
+    dialogo({ titulo: 'Pedir cambios a ' + nombreEquipo(d.e), texto: 'El equipo verá este comentario y podrá corregir y volver a enviar.', campo: true, placeholder: 'Ej. Profunda XL nos parece alta; revisen Refresh S', aceptar: 'Enviar' }).then(function (c) {
+      if (!c) return;
+      API.tarifasResolver(d.e, 'cambios', c).then(function () { toast('Comentario enviado al equipo.'); render(); }).catch(function () { toast('No se pudo guardar. Intenta de nuevo.'); });
+    });
+  };
+  // Aviso en Hoy: al equipo si falta enviar, a coordinación si hay propuestas por revisar.
+  function avisoTarifas() {
+    if (!puedeTarifas() && !esCoord()) return Promise.resolve('');
+    return API.tarifas().then(function (d) {
+      if (esCoord()) {
+        var n = d.equipos.filter(function (p) { return p.estado === 'enviada'; }).length;
+        return n ? '<a class="card" href="#/tarifas" style="border-top:2px solid var(--laton)"><span style="font-size:15px">' + n + ' propuesta' + (n > 1 ? 's' : '') + ' de tarifas por revisar</span><span class="muted">Aprobar o pedir cambios →</span></a>' : '';
+      }
+      var p = d.propuesta;
+      if (p.estado === 'borrador') return '<a class="card" href="#/tarifas" style="border-top:2px solid var(--laton)"><span style="font-size:15px">Falta enviar la propuesta de tarifas del equipo</span><span class="muted">Completar y enviar →</span></a>';
+      if (p.estado === 'cambios') return '<a class="card" href="#/tarifas" style="border-top:2px solid var(--palo)"><span style="font-size:15px">Coordinación pidió cambios en las tarifas</span><span class="muted">Ver comentario y corregir →</span></a>';
+      return '';
+    }).catch(function () { return ''; });
+  }
 
   // ---------- navegación ----------
   ACT.atras = function (d) { ir(d.h); };
@@ -602,6 +711,7 @@
     else if (p[1] === 'reportar') vistaReportar(q);
     else if (p[1] === 'pago' && verPagos()) vistaPago();
     else if (p[1] === 'indicadores') vistaIndicadores(q);
+    else if (p[1] === 'tarifas') vistaTarifas();
     else vistaHoy();
     return new Promise(function (res) { setTimeout(res, 350); });
   }

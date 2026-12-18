@@ -119,6 +119,28 @@
     if (u.rol === 'coordinador') return d.servicios.concat(d.serviciosK, d.serviciosTerc);
     return d.servicios;
   }
+  var TIPOS_TARIFA = ['Refresh', 'Check-in', 'Check-out', 'Check-out + Check-in', 'Profunda', 'Limpieza general con huésped'];
+  // Horas estándar (con 30 min de margen). El servidor manda las vigentes; estas son las de partida.
+  var DURACIONES = { 'Refresh': [2, 2.5, 3, 3.5], 'Check-in': [2.5, 3, 3.5, 4.5], 'Check-out': [2.5, 3.5, 4.5, 5.5], 'Check-out + Check-in': [3, 4, 5, 6], 'Profunda': [4.5, 5.5, 7, 8.5], 'Limpieza general con huésped': [1.5, 2, 2.5, 3] };
+  // Como hará el servidor: el monto sale del acuerdo vigente del equipo; sin acuerdo, null.
+  function demoConTarifas(lista) {
+    var u = (sesion && sesion.usuario) || {};
+    return Store.get('demoTarifas').then(function (d) {
+      d = d || {};
+      return lista.map(function (x) {
+        var p = d[x.equipo], t = p && p.estado === 'vigente' && p.tarifas[x.tipo];
+        x.tarifa = u.verPagos === false ? null : (t && typeof t[x.tamano] === 'number' ? t[x.tamano] : null);
+        return x;
+      });
+    });
+  }
+  function demoTarifa(equipo, fn) {
+    var u = (sesion && sesion.usuario) || {}, e = equipo || u.equipo;
+    return Store.get('demoTarifas').then(function (d) {
+      d = d || {}; var p = d[e] = d[e] || { equipo: e, estado: 'borrador', tarifas: {} };
+      fn(p, u); return Store.set('demoTarifas', d);
+    }).then(function () { return { ok: true }; });
+  }
   function demoPost(path, campos) {
     var d = demoDatos();
     var sv = campos && campos.codigo_servicio && d.servicios.find(function (x) { return x.codigo === campos.codigo_servicio; });
@@ -162,6 +184,8 @@
         var u = Object.assign({}, demoDatos().usuario, { email: email, verPagos: true });
         // Demostración de una persona sin acceso a Mi pago: entrar con un correo que empiece con "sofia".
         if (/^sofia/i.test(email)) Object.assign(u, { nombre: 'Sofía Valverdi', iniciales: 'SV', verPagos: false });
+        // Demostración de K Team: entrar con un correo que empiece con "guada".
+        if (/^guada/i.test(email)) Object.assign(u, { nombre: 'Guadalupe Darritchon', iniciales: 'GD', equipo: 'Kaoba Team', miembros: ['Guadalupe', 'Jesica'] });
         // Demostración de un tercerizado: entrar con un correo que empiece con "sanit".
         if (/^sanit/i.test(email)) Object.assign(u, { nombre: 'Sanit Solutions', iniciales: 'SS', equipo: 'Sanit Solutions', rol: 'tercerizado', miembros: ['Sanit Solutions'] });
         // Demostración de coordinación: entrar con un correo @pom-rentals.com.
@@ -175,7 +199,7 @@
     },
     plan: function (desde, hasta) {
       if (C.DEMO) return espera(250).then(function () {
-        return { servicios: demoVisibles().filter(function (x) { return x.fechaISO >= desde && x.fechaISO <= hasta; }).map(function (x) { return Object.assign({}, x); }) };
+        return demoConTarifas(demoVisibles().filter(function (x) { return x.fechaISO >= desde && x.fechaISO <= hasta; }).map(function (x) { return Object.assign({}, x); })).then(function (l) { return { servicios: l }; });
       });
       return getJSON('plan-equipo', { desde: desde, hasta: hasta });
     },
@@ -183,7 +207,7 @@
       if (C.DEMO) return espera(200).then(function () {
         var x = demoVisibles().find(function (y) { return y.codigo === codigo; });
         if (!x) throw new Error('no existe');
-        return Object.assign({}, x);
+        return demoConTarifas([Object.assign({}, x)]).then(function (l) { return l[0]; });
       });
       return getJSON('servicio', { codigo: codigo, app: 'calidad' });
     },
@@ -191,12 +215,46 @@
       if (C.DEMO) return Promise.resolve(demoDatos().propiedades.map(function (p) { return { id: p }; }));
       return getJSON('propiedades-activas').then(function (r) { return r.propiedades || r; });
     },
+    // ---------- Tarifas: el equipo propone, coordinación aprueba un acuerdo por un año ----------
+    // estado: borrador | enviada | cambios | vigente
+    tarifas: function () {
+      if (C.DEMO) return Store.get('demoTarifas').then(function (d) {
+        d = d || {}; var u = (sesion && sesion.usuario) || {};
+        var de = function (e) { return Object.assign({ equipo: e, estado: 'borrador', tarifas: {} }, d[e] || {}); };
+        var base = { tipos: TIPOS_TARIFA, duraciones: DURACIONES };
+        if (u.rol === 'coordinador') return Object.assign(base, { equipos: ['Limpi-Ar', 'Kaoba Team'].map(de) });
+        return Object.assign(base, { propuesta: de(u.equipo) });
+      });
+      return getJSON('tarifas');
+    },
+    tarifasGuardar: function (tarifas) {
+      if (C.DEMO) return demoTarifa(null, function (p) { p.tarifas = tarifas; });
+      return post('tarifas-guardar', { tarifas: JSON.stringify(tarifas) });
+    },
+    tarifasEnviar: function (tarifas) {
+      if (C.DEMO) return demoTarifa(null, function (p, u) { p.tarifas = tarifas; p.estado = 'enviada'; p.enviadaPor = u.nombre; p.fechaEnvio = hoyISO(0); });
+      return post('tarifas-enviar', { tarifas: JSON.stringify(tarifas) });
+    },
+    tarifasResolver: function (equipo, accion, comentario) {
+      if (C.DEMO) return demoTarifa(equipo, function (p, u) {
+        p.resueltaPor = u.nombre; p.comentario = comentario || '';
+        if (accion === 'aprobar') {
+          var h = new Date(); h.setFullYear(h.getFullYear() + 1); h.setDate(h.getDate() - 1);
+          p.estado = 'vigente'; p.vigenteDesde = hoyISO(0); p.vigenteHasta = h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0') + '-' + String(h.getDate()).padStart(2, '0');
+        } else p.estado = 'cambios';
+      });
+      return post('tarifas-resolver', { equipo: equipo, accion: accion, comentario: comentario || '' });
+    },
+
     miPago: function () {
       if (C.DEMO) return espera(250).then(function () {
-        var ss = demoDatos().servicios.filter(function (x) { return x.estado !== 'CANCELADO'; }).slice(0, 5);
-        return { corte: 'Viernes a jueves', pago: 'Próximo viernes', total: null,
-          servicios: ss.map(function (x) { return { codigo: x.codigo, propiedad: x.propiedad, tipo: x.tipo, tamano: x.tamano, fechaISO: x.fechaISO, monto: null }; }),
-          compras: [], pendientes: [{ propiedad: 'Paramar Black 12', detalle: 'En revisión: la IA marcó un crítico antes de una llegada.' }] };
+        var ss = demoVisibles().filter(function (x) { return x.estado !== 'CANCELADO'; }).slice(0, 5).map(function (x) { return Object.assign({}, x); });
+        return demoConTarifas(ss).then(function (ss) {
+          var montos = ss.map(function (x) { return x.tarifa; }), completo = montos.every(function (m) { return typeof m === 'number'; });
+          return { corte: 'Viernes a jueves', pago: 'Próximo viernes', total: completo ? montos.reduce(function (a, b) { return a + b; }, 0) : null,
+            servicios: ss.map(function (x) { return { codigo: x.codigo, propiedad: x.propiedad, tipo: x.tipo, tamano: x.tamano, fechaISO: x.fechaISO, monto: x.tarifa }; }),
+            compras: [], pendientes: [{ propiedad: 'Paramar Black 12', detalle: 'En revisión: la IA marcó un crítico antes de una llegada.' }] };
+        });
       });
       return getJSON('mi-pago');
     },

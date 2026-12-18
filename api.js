@@ -98,11 +98,27 @@
         s({ codigo: 'QUALI-0000889', fechaISO: hoyISO(5), inicio: '09:00', fin: '11:00', propiedad: 'Viva Residence 103', tipo: 'Refresh', tamano: 'S', tipoProp: 'Departamento', estado: 'CANCELADO', cambio: 'Cancelado', visto: false, espacios: estudio })
       ],
       propiedades: ['Central Park Lagunas A115', 'Edena 75', 'Kune 211 - Aldea Zama', 'Luum Zama - 777 - PH 12', 'Mistiq Gardens 23', 'Paramar Black 12', 'Rosa Blanca - 03', 'Viva Residence 103', 'Wayak - Master Garden', 'Wayak - Villa Sa’am (2)', 'Xalet PH B-401'],
-      intentosIA: {}
+      intentosIA: {},
+      // Solo demostración: lo que ve un tercerizado (sus servicios) y lo que suma la coordinación (otro equipo).
+      serviciosTerc: [
+        s({ codigo: 'QUALI-0000890', fechaISO: hoyISO(0), inicio: '10:00', fin: '16:00', propiedad: 'Edena 75', tipo: 'Especial', tamano: 'L', tipoProp: 'Casa / Villa', equipo: 'Sanit Solutions',
+          quienTrabajo: ['Sanit Solutions'], espacios: depto3, nota: 'Lavado de salas y colchones en las 3 recámaras.' })],
+      serviciosK: [
+        s({ codigo: 'QUALI-0000891', fechaISO: hoyISO(0), inicio: '09:00', fin: '12:30', propiedad: 'Kaoba 202', tipo: 'Check-out', tamano: 'M', tipoProp: 'Departamento', equipo: 'Kaoba Team',
+          quienTrabajo: ['Guadalupe', 'Jesica'], espacios: depto2 }),
+        s({ codigo: 'QUALI-0000892', fechaISO: hoyISO(0), inicio: '13:00', fin: '16:00', propiedad: 'Tankah Bay 4', tipo: 'Check-in', tamano: 'M', tipoProp: 'Departamento', equipo: 'Kaoba Team',
+          llegada: '17:00', llegadaDia: 'hoy', quienTrabajo: ['Guadalupe', 'Jesica'], espacios: depto2 })]
     };
     return D;
   }
 
+  // Lo mismo que hará el servidor: cada nivel recibe solo sus servicios.
+  function demoVisibles() {
+    var d = demoDatos(), u = (sesion && sesion.usuario) || {};
+    if (u.rol === 'tercerizado') return d.serviciosTerc;
+    if (u.rol === 'coordinador') return d.servicios.concat(d.serviciosK, d.serviciosTerc);
+    return d.servicios;
+  }
   function demoPost(path, campos) {
     var d = demoDatos();
     var sv = campos && campos.codigo_servicio && d.servicios.find(function (x) { return x.codigo === campos.codigo_servicio; });
@@ -146,6 +162,8 @@
         var u = Object.assign({}, demoDatos().usuario, { email: email, verPagos: true });
         // Demostración de una persona sin acceso a Mi pago: entrar con un correo que empiece con "sofia".
         if (/^sofia/i.test(email)) Object.assign(u, { nombre: 'Sofía Valverdi', iniciales: 'SV', verPagos: false });
+        // Demostración de un tercerizado: entrar con un correo que empiece con "sanit".
+        if (/^sanit/i.test(email)) Object.assign(u, { nombre: 'Sanit Solutions', iniciales: 'SS', equipo: 'Sanit Solutions', rol: 'tercerizado', miembros: ['Sanit Solutions'] });
         // Demostración de coordinación: entrar con un correo @pom-rentals.com.
         if (/@pom-rentals\.com$/i.test(email)) Object.assign(u, { nombre: 'Coordinación POM', iniciales: 'CO', equipo: 'Coordinación', rol: 'coordinador' });
         return { token: 'demo', usuario: u };
@@ -157,13 +175,13 @@
     },
     plan: function (desde, hasta) {
       if (C.DEMO) return espera(250).then(function () {
-        return { servicios: demoDatos().servicios.filter(function (x) { return x.fechaISO >= desde && x.fechaISO <= hasta; }).map(function (x) { return Object.assign({}, x); }) };
+        return { servicios: demoVisibles().filter(function (x) { return x.fechaISO >= desde && x.fechaISO <= hasta; }).map(function (x) { return Object.assign({}, x); }) };
       });
       return getJSON('plan-equipo', { desde: desde, hasta: hasta });
     },
     servicio: function (codigo) {
       if (C.DEMO) return espera(200).then(function () {
-        var x = demoDatos().servicios.find(function (y) { return y.codigo === codigo; });
+        var x = demoVisibles().find(function (y) { return y.codigo === codigo; });
         if (!x) throw new Error('no existe');
         return Object.assign({}, x);
       });

@@ -135,6 +135,7 @@
     return h;
   }
   // Algunas personas no ven montos ni la sección Mi pago (campo "Ver pagos" en Usuarios).
+  function esCoord() { return !!S.usuario && S.usuario.rol === 'coordinador'; }
   function verPagos() { return !S.usuario || S.usuario.verPagos !== false; }
   function tabs(on) {
     var t = [['#/hoy', 'hoy', 'Hoy'], ['#/semana', 'sem', 'Semana'], ['#/reportar', 'rep', 'Reportar'], ['#/indicadores', 'ind', 'Indicadores']];
@@ -207,10 +208,10 @@
         var tot = cksDe(sv).length, listos = contarListos(sv, sv._b);
         var progreso = sv._b.iniciado && sv.estado !== 'REALIZADO' ? '<div class="row" style="padding-top:2px"><div class="bar"><i style="width:' + Math.round(100 * listos / Math.max(1, tot)) + '%"></i></div><span class="muted" style="font-size:12px">' + listos + ' de ' + tot + ' espacios</span></div>' : '';
         return '<a class="card" href="#/s/' + esc(sv.codigo) + '"><div class="row"><span class="muted">' + esc(sv.inicio) + ' – ' + esc(sv.fin) + '</span>' + estadoPill(sv._b.iniciado && sv.estado === 'PROGRAMADO' ? Object.assign({}, sv, { estado: 'EN CURSO' }) : sv) + '</div>' +
-          '<span class="prop">' + esc(sv.propiedad) + '</span><div class="wrap"><span class="tag tipo">' + esc(sv.tipo) + '</span>' + etiqueta(sv) + '</div>' + progreso + '</a>';
+          '<span class="prop">' + esc(sv.propiedad) + '</span><div class="wrap"><span class="tag tipo">' + esc(sv.tipo) + '</span>' + (esCoord() && sv.equipo ? '<span class="tag">' + esc(sv.equipo === 'Kaoba Team' ? 'K Team' : sv.equipo) + '</span>' : '') + etiqueta(sv) + '</div>' + progreso + '</a>';
       }).join('') || '<div class="card"><span class="muted">No tienes servicios hoy.</span></div>';
       pinta(top() + avisos() + '<main><div class="head"><span class="lbl">' + esc(fechaLarga(d)) + ' · ' + esc(S.usuario.equipo) + '</span><h1 class="disp">Hoy</h1></div>' +
-        '<div class="kpis"' + (verPagos() ? '' : ' style="grid-template-columns:1fr 1fr"') + '><div><b>' + activos.length + '</b><span>servicios</span></div><div><b>' + llegan + '</b><span>llegan hoy</span></div>' + (verPagos() ? '<div><b>' + cobro + '</b><span>a cobrar hoy</span></div>' : '') + '</div>' +
+        '<div class="kpis"' + (verPagos() ? '' : ' style="grid-template-columns:1fr 1fr"') + '><div><b>' + activos.length + '</b><span>servicios</span></div><div><b>' + llegan + '</b><span>llegan hoy</span></div>' + (verPagos() ? '<div><b>' + cobro + '</b><span>' + (esCoord() ? 'costo externo hoy' : 'a cobrar hoy') + '</span></div>' : '') + '</div>' +
         lista + '</main>' + tabs('hoy'));
     }).catch(error);
   }
@@ -255,7 +256,7 @@
       else accion = '<a class="btn" href="#/c/' + esc(codigo) + '/' + primerPendiente(sv, b) + '">Continuar checklist · ' + listos + ' de ' + cks.length + '</a>';
       pinta(top({ back: '#/hoy', sup: sv.codigo, titulo: 'Tarjeta de servicio', der: sv.carpeta ? '<a href="' + esc(sv.carpeta) + '" target="_blank" rel="noopener" style="color:#FAF8F3;font-size:13px">Drive</a>' : '' }) + avisos() +
         '<main style="padding-bottom:150px"><div class="head"><span class="lbl">' + esc(sv.tipo) + ' · Tamaño ' + esc(sv.tamano || '—') + ' · ' + esc(sv.tipoProp || '') + '</span><h1 class="disp" style="font-size:32px;line-height:38px">' + esc(sv.propiedad) + '</h1><div class="wrap" style="padding-top:4px">' + etiqueta(sv) + (b.iniciado ? '<span class="tag nuevo">En curso desde ' + hm(b.iniciado) + '</span>' : '') + '</div></div>' +
-        '<div class="kpis" style="grid-template-columns:' + (verPagos() ? '1fr 1fr' : '1fr') + '"><div style="border-top:0"><span class="lbl">Horario</span><span style="font-size:15px;color:var(--tinta)">' + esc(fechaCorta(sv.fechaISO)) + ' · ' + esc(sv.inicio) + ' – ' + esc(sv.fin) + '</span></div>' + (verPagos() ? '<div style="border-top:0"><span class="lbl">Tu pago</span><span style="font-size:15px;color:var(--tinta)">' + (typeof sv.tarifa === 'number' ? '$' + sv.tarifa.toLocaleString('es-MX') + ' MXN' : 'Tarifa pendiente') + '</span></div>' : '') + '</div>' +
+        '<div class="kpis" style="grid-template-columns:' + (verPagos() ? '1fr 1fr' : '1fr') + '"><div style="border-top:0"><span class="lbl">Horario</span><span style="font-size:15px;color:var(--tinta)">' + esc(fechaCorta(sv.fechaISO)) + ' · ' + esc(sv.inicio) + ' – ' + esc(sv.fin) + '</span></div>' + (verPagos() ? '<div style="border-top:0"><span class="lbl">' + (esCoord() ? 'Costo del servicio' : 'Tu pago') + '</span><span style="font-size:15px;color:var(--tinta)">' + (typeof sv.tarifa === 'number' ? '$' + sv.tarifa.toLocaleString('es-MX') + ' MXN' : 'Tarifa pendiente') + '</span></div>' : '') + '</div>' +
         (sv.nota ? '<section class="sec"><span class="lbl">Nota del coordinador</span><p class="card" style="margin:0;font-size:15px;line-height:22px">' + esc(sv.nota) + '</p></section>' : '') +
         '<section class="sec"><span class="lbl">Acceso</span><span class="muted">Consultar el canal seguro. La app no guarda códigos.</span></section>' +
         '<section class="sec"><span class="lbl">¿Quién trabajó?</span><div class="chips">' + miembros.map(function (m) { var on = quien.indexOf(m) >= 0; return '<button class="chip ' + (on ? '' : 'off') + '" data-act="quien" data-c="' + esc(codigo) + '" data-n="' + esc(m) + '" aria-pressed="' + on + '">' + esc(m) + '</button>'; }).join('') + '<button class="chip off" data-act="quienOtro" data-c="' + esc(codigo) + '">+ Otra persona</button></div></section>' +

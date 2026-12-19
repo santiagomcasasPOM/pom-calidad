@@ -18,8 +18,14 @@
   }
   function headers() { return sesion && sesion.token ? { Authorization: 'Bearer ' + sesion.token } : {}; }
 
+  // Si n8n no responde en 20 s, se corta y la pantalla ofrece "Reintentar" en vez de quedarse cargando.
+  function conTiempo(opts) {
+    if (typeof AbortController === 'undefined') return opts;
+    var ac = new AbortController(); setTimeout(function () { ac.abort(); }, 20000);
+    opts.signal = ac.signal; return opts;
+  }
   function getJSON(path, q) {
-    return fetch(url(path, q), { headers: headers() }).then(function (r) {
+    return fetch(url(path, q), conTiempo({ headers: headers() })).then(function (r) {
       if (r.status === 401) { var e = new Error('sesion'); e.sesion = true; throw e; }
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
@@ -32,7 +38,7 @@
       fd.append(k, typeof v === 'object' && v !== null ? JSON.stringify(v) : (v == null ? '' : String(v)));
     });
     (archivos || []).forEach(function (a) { fd.append(a.campo, a.blob, a.nombre || (a.campo + '.jpg')); });
-    return fetch(url(path), { method: 'POST', headers: headers(), body: fd }).then(function (r) {
+    return fetch(url(path), conTiempo({ method: 'POST', headers: headers(), body: fd })).then(function (r) {
       if (r.status === 401) { var e = new Error('sesion'); e.sesion = true; throw e; }
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json().catch(function () { return { ok: true }; });
@@ -123,6 +129,13 @@
   var TIPOS_TARIFA = ['Refresh', 'Check-in', 'Check-out', 'Check-out + Check-in', 'Profunda', 'Limpieza general con huésped'];
   // Horas estándar (con 30 min de margen). El servidor manda las vigentes; estas son las de partida.
   var DURACIONES = { 'Refresh': [2, 2.5, 3, 3.5], 'Check-in': [2.5, 3, 3.5, 4.5], 'Check-out': [2.5, 3.5, 4.5, 5.5], 'Check-out + Check-in': [3, 4, 5, 6], 'Profunda': [4.5, 5.5, 7, 8.5], 'Limpieza general con huésped': [1.5, 2, 2.5, 3] };
+  // Ediciones de coordinación guardadas en el teléfono (solo demostración).
+  function demoEditados() {
+    return Store.get('demoEdits').then(function (ed) {
+      ed = ed || {};
+      return demoVisibles().map(function (x) { return Object.assign({}, x, ed[x.codigo] || {}); });
+    });
+  }
   function demoQuitarPorConfirmar(codigo) {
     return Store.get('demoPorConfirmar').then(function (l) {
       return Store.set('demoPorConfirmar', (l || []).filter(function (x) { return x.codigo !== codigo; }));
@@ -207,15 +220,17 @@
     },
     plan: function (desde, hasta) {
       if (C.DEMO) return espera(250).then(function () {
-        return demoConTarifas(demoVisibles().filter(function (x) { return x.fechaISO >= desde && x.fechaISO <= hasta; }).map(function (x) { return Object.assign({}, x); })).then(function (l) { return { servicios: l }; });
+        return demoEditados().then(function (todos) { return demoConTarifas(todos.filter(function (x) { return x.fechaISO >= desde && x.fechaISO <= hasta; })); }).then(function (l) { return { servicios: l }; });
       });
       return getJSON('plan-equipo', { desde: desde, hasta: hasta });
     },
     servicio: function (codigo) {
       if (C.DEMO) return espera(200).then(function () {
-        var x = demoVisibles().find(function (y) { return y.codigo === codigo; });
-        if (!x) throw new Error('no existe');
-        return demoConTarifas([Object.assign({}, x)]).then(function (l) { return l[0]; });
+        return demoEditados().then(function (todos) {
+          var x = todos.find(function (y) { return y.codigo === codigo; });
+          if (!x) throw new Error('no existe');
+          return demoConTarifas([x]).then(function (l) { return l[0]; });
+        });
       });
       return getJSON('servicio', { codigo: codigo, app: 'calidad' });
     },
@@ -223,6 +238,18 @@
       if (C.DEMO) return Promise.resolve(demoDatos().propiedades.map(function (p) { return { id: p }; }));
       return getJSON('propiedades-activas').then(function (r) { return r.propiedades || r; });
     },
+    // ---------- Edición de servicios (solo coordinación) ----------
+    // cambios: {fechaISO, inicio, fin, equipo, nota} o {accion:'cancelar', motivo}
+    editarServicio: function (codigo, cambios) {
+      if (C.DEMO) return Store.get('demoEdits').then(function (ed) {
+        ed = ed || {}; var e = ed[codigo] = ed[codigo] || {};
+        if (cambios.accion === 'cancelar') { e.estado = 'CANCELADO'; e.cambio = 'Cancelado'; }
+        else { ['fechaISO', 'inicio', 'fin', 'equipo', 'nota'].forEach(function (k) { if (cambios[k] != null) e[k] = cambios[k]; }); e.cambio = cambios.cambio || 'Editado'; }
+        return Store.set('demoEdits', ed);
+      }).then(function () { return { ok: true }; });
+      return post('editar-servicio', Object.assign({ codigo: codigo }, cambios));
+    },
+
     // ---------- Refresh automáticos que esperan aprobación de coordinación ----------
     porConfirmar: function () {
       if (C.DEMO) return Store.get('demoPorConfirmar').then(function (l) {

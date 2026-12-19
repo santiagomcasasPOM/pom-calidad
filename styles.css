@@ -93,6 +93,9 @@ label.f{display:flex;flex-direction:column;gap:6px}
 .chk input{width:22px;height:22px;margin:0;accent-color:var(--cenote);flex-shrink:0}
 .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--tinta);color:var(--sobre);padding:10px 16px;font-size:14px;border-radius:2px;z-index:20;max-width:90%}
 .center{display:flex;flex-direction:column;justify-content:center;flex:1;gap:16px;padding:32px 24px}
+.cargando{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:60vh;padding:32px 24px;text-align:center}
+.spin.chico{display:inline-block;width:16px;height:16px;border-width:2px;margin-right:8px;vertical-align:-3px;border-color:rgba(250,248,243,.35);border-top-color:#FAF8F3}
+.btn.sec2 .spin.chico{border-color:var(--piedra);border-top-color:var(--cenote)}
 .spin{width:28px;height:28px;border:3px solid var(--piedra);border-top-color:var(--cenote);border-radius:50%;animation:s 1s linear infinite}
 @keyframes s{to{transform:rotate(360deg)}}
 .hidden{display:none!important}

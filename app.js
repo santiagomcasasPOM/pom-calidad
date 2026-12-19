@@ -153,7 +153,7 @@
     return '<span class="pill ' + m[1] + '">' + esc(m[0]) + '</span>';
   }
   function pinta(html) { limpiarURLs(); $app.innerHTML = html; window.scrollTo(0, 0); }
-  function cargando() { $app.innerHTML = top() + '<div class="center"><div class="spin"></div></div>'; }
+  function cargando() { $app.innerHTML = top() + '<div class="cargando" role="status" aria-live="polite"><div class="spin"></div><span class="muted">Cargando…</span></div>'; }
   function error(e) {
     if (e && e.sesion) { salir(); return; }
     pinta(top() + avisos() + '<main><div class="card"><b>No se pudo cargar.</b><span class="muted">Revisa tu señal. Lo que ya capturaste está guardado en el teléfono.</span><button class="btn" data-act="recargar">Reintentar</button></div></main>' + tabs(''));
@@ -165,25 +165,56 @@
       '<div style="background:#1F1F1D;padding:20px;display:flex;align-items:center;gap:14px;border-bottom:1px solid #A88A55"><img src="' + LOGO + '" alt="" style="width:44px;height:44px;object-fit:contain"><div style="display:flex;flex-direction:column;gap:4px;color:#FAF8F3"><span class="t1" style="font-family:var(--etq);letter-spacing:.2em;font-size:12px">POM LIVING</span><span style="font-size:14px;color:#CFCCC2">Calidad &amp; Operaciones</span></div></div>' +
       '<h1 class="disp">Entrar</h1>' +
       (paso === 2
-        ? '<p class="muted" style="margin:0">Te mandamos un código de 6 dígitos a <b>' + esc(email) + '</b>.' + (API.demo ? ' En demostración, cualquier código de 6 dígitos funciona.' : '') + '</p>' +
-          '<label class="f"><span class="lbl">Código</span><input class="fld" id="fCodigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></label>' +
-          '<button class="btn" data-act="verificar" data-email="' + esc(email) + '">Entrar</button><button class="btn sec2" data-act="loginOtro">Usar otro correo</button>'
+        ? '<div class="card" style="border-top:2px solid var(--cenote);gap:6px" role="status"><span style="font-size:15px;font-weight:500">✓ Código enviado</span><span style="font-size:14px">Lo mandamos a <b>' + esc(email) + '</b>. Suele llegar en menos de un minuto.</span><span class="muted" style="font-size:13px">Si no lo ves, revisa Spam o Promociones. Solo llega si el correo está dado de alta.' + (API.demo ? ' En demostración, cualquier código de 6 dígitos funciona.' : '') + '</span></div>' +
+          '<label class="f"><span class="lbl">Código de 6 dígitos</span><input class="fld" id="fCodigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" data-in="codigo" style="font-size:22px;letter-spacing:.3em;text-align:center"></label>' +
+          '<button class="btn" id="btnEntrar" data-act="verificar" data-email="' + esc(email) + '">Entrar</button>' +
+          '<button class="btn sec2" id="btnReenviar" data-act="reenviar" data-email="' + esc(email) + '" disabled>Reenviar código en 60 s</button><button class="btn sec2" data-act="loginOtro" style="border:0">Usar otro correo</button>'
         : '<p class="muted" style="margin:0">Escribe el correo con el que te dieron de alta. No necesitas contraseña.</p>' +
           '<label class="f"><span class="lbl">Correo</span><input class="fld" id="fEmail" type="email" autocomplete="email" placeholder="nombre@correo.com" value="' + esc(email || '') + '"></label>' +
-          '<button class="btn" data-act="enviarCodigo">Recibir código</button>') +
+          '<button class="btn" id="btnCodigo" data-act="enviarCodigo">Recibir código</button>') +
       (API.demo ? '<div class="banner demo">Modo demostración</div>' : '') + '</div>');
+    if (paso === 2) {
+      var inp = document.getElementById('fCodigo'); if (inp) setTimeout(function () { inp.focus(); }, 80);
+      cuentaReenvio(60);
+    }
   }
+  var reenvioTimer = null;
+  function cuentaReenvio(seg) {
+    clearInterval(reenvioTimer);
+    reenvioTimer = setInterval(function () {
+      var b = document.getElementById('btnReenviar'); if (!b) return clearInterval(reenvioTimer);
+      seg--; if (seg > 0) { b.textContent = 'Reenviar código en ' + seg + ' s'; return; }
+      clearInterval(reenvioTimer); b.disabled = false; b.textContent = 'Reenviar código';
+    }, 1000);
+  }
+  function ocupado(id, texto) {
+    var b = document.getElementById(id); if (!b) return function () {};
+    var antes = b.innerHTML; b.disabled = true; b.innerHTML = '<span class="spin chico" aria-hidden="true"></span>' + esc(texto);
+    return function () { var x = document.getElementById(id); if (x) { x.disabled = false; x.innerHTML = antes; } };
+  }
+  IN.codigo = function (d, el) {
+    el.value = String(el.value).replace(/[^0-9]/g, '').slice(0, 6);
+    if (el.value.length === 6) { var b = document.getElementById('btnEntrar'); if (b && !b.disabled) b.click(); }
+  };
+  ACT.reenviar = function (d) {
+    var listo = ocupado('btnReenviar', 'Enviando…');
+    API.enviarCodigo(d.email).then(function () { toast('Te mandamos un código nuevo.'); var b = document.getElementById('btnReenviar'); if (b) { b.disabled = true; } cuentaReenvio(60); })
+      .catch(function () { listo(); toast('No se pudo enviar. Revisa tu señal.'); });
+  };
   ACT.enviarCodigo = function () {
     var email = (document.getElementById('fEmail').value || '').trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Revisa el correo.');
-    API.enviarCodigo(email).then(function () { vistaLogin(2, email); }).catch(function () { toast('No se pudo enviar. Revisa tu señal.'); });
+    var listo = ocupado('btnCodigo', 'Enviando código…');
+    API.enviarCodigo(email).then(function () { vistaLogin(2, email); }).catch(function () { listo(); toast('No se pudo enviar. Revisa tu señal e intenta de nuevo.'); });
   };
   ACT.verificar = function (d) {
     var c = (document.getElementById('fCodigo').value || '').trim();
+    if (!/^[0-9]{6}$/.test(c)) return toast('El código tiene 6 dígitos.');
+    var listo = ocupado('btnEntrar', 'Entrando…');
     API.verificarCodigo(d.email, c).then(function (r) {
       S.usuario = r.usuario; API.sesion(r);
       return Store.set('sesion', r);
-    }).then(function () { ir('#/hoy'); }).catch(function () { toast('El código no es válido.'); });
+    }).then(function () { ir('#/hoy'); }).catch(function () { listo(); toast('El código no es válido o venció. Pide uno nuevo si hace falta.'); });
   };
   ACT.loginOtro = function () { vistaLogin(1); };
   ACT.cuenta = function () {
@@ -197,7 +228,8 @@
     cargando();
     var d = hoy();
     var aviso = '';
-    Promise.all([avisoAprobar(), avisoTarifas()]).then(function (a) { aviso = a.join(''); return API.plan(d, d); }).then(function (r) { return marcarTerminados(r.servicios); }).then(function (lista) {
+    var avisosP = Promise.all([conTope(avisoAprobar(), 6000), conTope(avisoTarifas(), 6000)]).then(function (a) { aviso = a.join(''); });
+    Promise.all([API.plan(d, d), avisosP]).then(function (r) { return r[0]; }).then(function (r) { return marcarTerminados(r.servicios); }).then(function (lista) {
       var ss = lista.sort(function (a, b) { return a.inicio < b.inicio ? -1 : 1; });
       return Promise.all(ss.map(function (sv) { return borrador(sv.codigo).then(function (b) { sv._b = b; return sv; }); }));
     }).then(function (ss) {
@@ -262,7 +294,7 @@
         '<section class="sec"><span class="lbl">Acceso</span><span class="muted">Consultar el canal seguro. La app no guarda códigos.</span></section>' +
         '<section class="sec"><span class="lbl">¿Quién trabajó?</span><div class="chips">' + miembros.map(function (m) { var on = quien.indexOf(m) >= 0; return '<button class="chip ' + (on ? '' : 'off') + '" data-act="quien" data-c="' + esc(codigo) + '" data-n="' + esc(m) + '" aria-pressed="' + on + '">' + esc(m) + '</button>'; }).join('') + '<button class="chip off" data-act="quienOtro" data-c="' + esc(codigo) + '">+ Otra persona</button></div></section>' +
         (sv.hallazgos && sv.hallazgos.length ? '<section class="sec"><span class="lbl">Últimos hallazgos de esta propiedad</span><div class="list">' + sv.hallazgos.map(function (h) { return '<div><div style="font-size:14px">' + esc(h.texto) + '</div><div class="muted" style="font-size:12px">' + esc(h.detalle) + '</div></div>'; }).join('') + '</div></section>' : '') +
-        '</main><div class="foot">' + accion + '<a class="btn sec2" href="#/reportar?s=' + esc(codigo) + '">Reportar mantenimiento o faltante</a></div>');
+        '</main><div class="foot">' + accion + (esCoord() && editable(sv) ? '<a class="btn sec2" href="#/editar/' + esc(codigo) + '">Editar fecha, horario o equipo</a>' : '<a class="btn sec2" href="#/reportar?s=' + esc(codigo) + '">Reportar mantenimiento o faltante</a>') + '</div>');
     }).catch(error);
   }
   function primerPendiente(sv, b) {
@@ -585,6 +617,9 @@
   }
   ACT.indPer = function (d) { ir('#/indicadores' + (d.v === 'mes' ? '?p=mes' : '')); };
 
+  // Un aviso secundario nunca frena la pantalla: si tarda, se muestra sin él.
+  function conTope(p, ms) { return Promise.race([p, new Promise(function (res) { setTimeout(function () { res(''); }, ms); })]).catch(function () { return ''; }); }
+
   // ---------- Refresh por aprobar (solo coordinación) ----------
   // Los Refresh automáticos nacen "Por confirmar": el equipo no los ve hasta que un coordinador los aprueba.
   function avisoAprobar() {
@@ -618,6 +653,58 @@
     dialogo({ titulo: 'Descartar Refresh', texto: 'No se programa. Si la propiedad sigue sin servicio, el sistema lo vuelve a proponer mañana.', campo: true, opcional: true, placeholder: 'Motivo (opcional), ej. el owner está en la propiedad', aceptar: 'Descartar' }).then(function (c) {
       if (c === null) return;
       API.descartarServicio(d.c, c).then(function () { toast('Refresh descartado.'); render(); }).catch(function () { toast('No se pudo guardar. Intenta de nuevo.'); });
+    });
+  };
+
+  // ---------- Editar servicio (solo coordinación) ----------
+  var EQUIPOS = ['Limpi-Ar', 'Kaoba Team', 'Sanit Solutions'];
+  function editable(sv) { return sv.estado === 'PROGRAMADO' || sv.estado === 'POR CONFIRMAR'; }
+  function aMin(h) { var m = /^(\d{1,2}):(\d{2})/.exec(h || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+  function vistaEditar(codigo) {
+    if (!esCoord()) return ir('#/s/' + codigo);
+    cargando();
+    API.servicio(codigo).then(function (sv) {
+      if (!editable(sv)) { toast('Solo se editan servicios programados o por confirmar.'); return ir('#/s/' + codigo); }
+      S.edit = { codigo: codigo, orig: sv };
+      var eqs = EQUIPOS.indexOf(sv.equipo) < 0 && sv.equipo ? EQUIPOS.concat([sv.equipo]) : EQUIPOS;
+      pinta(top({ back: '#/s/' + codigo, sup: sv.codigo, titulo: 'Editar servicio' }) + avisos() +
+        '<main style="padding-bottom:150px"><div class="head"><span class="lbl">' + esc(sv.tipo) + ' · Tamaño ' + esc(sv.tamano || '—') + '</span><h1 class="disp" style="font-size:30px;line-height:36px">' + esc(sv.propiedad) + '</h1></div>' +
+        '<span class="muted">Hoy está ' + esc(fechaCorta(sv.fechaISO)) + ' · ' + esc(sv.inicio) + ' – ' + esc(sv.fin) + ' · ' + esc(nombreEquipo(sv.equipo)) + '. Al guardar, el equipo lo ve marcado como cambio en su plan' + (sv.fechaISO === hoy() ? ' y, como es para hoy, le llega aviso si no lo ve en 30 minutos' : '') + '.</span>' +
+        '<label class="f"><span class="lbl">Fecha</span><input class="fld" id="eFecha" type="date" min="' + hoy() + '" value="' + esc(sv.fechaISO) + '"></label>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label class="f"><span class="lbl">Inicio</span><input class="fld" id="eIni" type="time" step="900" value="' + esc(sv.inicio) + '"></label>' +
+        '<label class="f"><span class="lbl">Fin</span><input class="fld" id="eFin" type="time" step="900" value="' + esc(sv.fin) + '"></label></div>' +
+        '<label class="f"><span class="lbl">Equipo</span><select class="fld" id="eEq">' + eqs.map(function (e) { return '<option value="' + esc(e) + '"' + (e === sv.equipo ? ' selected' : '') + '>' + esc(nombreEquipo(e)) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="f"><span class="lbl">Nota para el equipo (opcional)</span><textarea class="fld" id="eNota" placeholder="Ej. entrar por la puerta de servicio">' + esc(sv.nota || '') + '</textarea></label>' +
+        '<span class="muted" id="eErr" style="color:#9a4b33" role="alert"></span>' +
+        '<button class="btn sec2" data-act="editCancelar" style="color:#9a4b33;border-color:#9a4b33">Cancelar este servicio</button>' +
+        '</main><div class="foot"><button class="btn" id="btnGuardarEd" data-act="editGuardar">Guardar cambios</button><a class="btn sec2" href="#/s/' + esc(codigo) + '">Volver sin cambiar</a></div>');
+    }).catch(error);
+  }
+  ACT.editGuardar = function () {
+    var E = S.edit; if (!E) return;
+    var o = E.orig, f = document.getElementById('eFecha').value, i = document.getElementById('eIni').value, fi = document.getElementById('eFin').value,
+      eq = document.getElementById('eEq').value, nota = document.getElementById('eNota').value.trim(), err = document.getElementById('eErr');
+    err.textContent = '';
+    if (!f || f < hoy()) { err.textContent = 'Elige una fecha de hoy en adelante.'; return; }
+    if (aMin(i) == null || aMin(fi) == null || aMin(fi) <= aMin(i)) { err.textContent = 'La hora de fin tiene que ser después de la de inicio.'; return; }
+    var c = {};
+    if (f !== o.fechaISO) c.fechaISO = f;
+    if (i !== o.inicio) c.inicio = i;
+    if (fi !== o.fin) c.fin = fi;
+    if (eq !== o.equipo) c.equipo = eq;
+    if (nota !== (o.nota || '')) c.nota = nota;
+    if (!Object.keys(c).length) { err.textContent = 'No cambiaste nada.'; return; }
+    c.cambio = c.fechaISO ? 'Cambió fecha' : (c.inicio || c.fin) ? 'Cambió horario' : c.equipo ? 'Cambió equipo' : 'Cambió nota';
+    var listo = ocupado('btnGuardarEd', 'Guardando…');
+    API.editarServicio(E.codigo, c).then(function () { delete S.cache[E.codigo]; toast('Cambio guardado. El equipo lo ve en su plan.'); ir('#/s/' + E.codigo); })
+      .catch(function (e) { listo(); if (e && e.sesion) return salir(); err.textContent = 'No se pudo guardar. Revisa la señal e intenta de nuevo.'; });
+  };
+  ACT.editCancelar = function () {
+    var E = S.edit; if (!E) return;
+    dialogo({ titulo: 'Cancelar servicio', texto: E.orig.propiedad + ' · ' + fechaCorta(E.orig.fechaISO) + '\nEl equipo lo verá como cancelado. No se borra: queda en el Maestro.', campo: true, placeholder: 'Motivo (obligatorio), ej. el huésped canceló', aceptar: 'Cancelar servicio', cancelar: 'Volver' }).then(function (m) {
+      if (!m) return;
+      API.editarServicio(E.codigo, { accion: 'cancelar', motivo: m }).then(function () { delete S.cache[E.codigo]; toast('Servicio cancelado.'); ir('#/hoy'); })
+        .catch(function () { toast('No se pudo cancelar. Intenta de nuevo.'); });
     });
   };
 
@@ -753,6 +840,7 @@
     if (h === '#/login') { ir('#/hoy'); return Promise.resolve(); }
     var r = Promise.resolve();
     if (p[1] === 's' && p[2]) vistaServicio(p[2]);
+    else if (p[1] === 'editar' && p[2]) vistaEditar(p[2]);
     else if (p[1] === 'c' && p[2]) vistaChecklist(p[2], +p[3] || 0);
     else if (p[1] === 'fin' && p[2]) vistaCierre(p[2]);
     else if (p[1] === 'semana') vistaSemana(q);

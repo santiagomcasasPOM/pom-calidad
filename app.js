@@ -39,7 +39,7 @@
       var inp = bg.querySelector('#dlgIn'); if (inp) setTimeout(function () { inp.focus(); }, 50);
       function fin(v) { bg.remove(); res(v); }
       bg.querySelector('#dlgNo').onclick = function () { fin(null); };
-      bg.querySelector('#dlgSi').onclick = function () { fin(inp ? (inp.value.trim() || null) : true); };
+      bg.querySelector('#dlgSi').onclick = function () { fin(inp ? (inp.value.trim() || (o.opcional ? '' : null)) : true); };
       bg.onclick = function (e) { if (e.target === bg) fin(null); };
       if (inp) inp.onkeydown = function (e) { if (e.key === 'Enter') fin(inp.value.trim() || null); };
     });
@@ -197,7 +197,7 @@
     cargando();
     var d = hoy();
     var aviso = '';
-    avisoTarifas().then(function (a) { aviso = a; return API.plan(d, d); }).then(function (r) { return marcarTerminados(r.servicios); }).then(function (lista) {
+    Promise.all([avisoAprobar(), avisoTarifas()]).then(function (a) { aviso = a.join(''); return API.plan(d, d); }).then(function (r) { return marcarTerminados(r.servicios); }).then(function (lista) {
       var ss = lista.sort(function (a, b) { return a.inicio < b.inicio ? -1 : 1; });
       return Promise.all(ss.map(function (sv) { return borrador(sv.codigo).then(function (b) { sv._b = b; return sv; }); }));
     }).then(function (ss) {
@@ -585,6 +585,42 @@
   }
   ACT.indPer = function (d) { ir('#/indicadores' + (d.v === 'mes' ? '?p=mes' : '')); };
 
+  // ---------- Refresh por aprobar (solo coordinación) ----------
+  // Los Refresh automáticos nacen "Por confirmar": el equipo no los ve hasta que un coordinador los aprueba.
+  function avisoAprobar() {
+    if (!esCoord()) return Promise.resolve('');
+    return API.porConfirmar().then(function (r) {
+      var n = (r.servicios || []).length;
+      return n ? '<a class="card" href="#/aprobar" style="border-top:2px solid var(--laton)"><span style="font-size:15px">' + n + ' Refresh por aprobar</span><span class="muted">El equipo no los ve hasta que los apruebes →</span></a>' : '';
+    }).catch(function () { return ''; });
+  }
+  function vistaAprobar() {
+    if (!esCoord()) return ir('#/hoy');
+    cargando();
+    API.porConfirmar().then(function (r) {
+      var l = r.servicios || [];
+      var h = l.map(function (sv) {
+        return '<div class="card" style="gap:8px"><div class="row"><span class="prop">' + esc(sv.propiedad) + '</span><span class="pill revisar">Por aprobar</span></div>' +
+          '<div class="wrap"><span class="tag tipo">' + esc(sv.tipo) + '</span><span class="tag">' + esc(sv.tamano || '—') + '</span><span class="tag">' + esc(nombreEquipo(sv.equipo)) + '</span></div>' +
+          '<span style="font-size:14px">' + esc(fechaCorta(sv.fechaISO)) + ' · ' + esc(sv.inicio) + ' – ' + esc(sv.fin) + '</span>' +
+          '<span class="muted">' + esc(sv.motivo || sv.origen || '') + '</span>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn sec2" data-act="aprDescartar" data-c="' + esc(sv.codigo) + '">Descartar</button><button class="btn" data-act="aprAprobar" data-c="' + esc(sv.codigo) + '" data-p="' + esc(sv.propiedad) + '">Aprobar</button></div></div>';
+      }).join('');
+      pinta(top() + avisos() + '<main><div class="head"><span class="lbl">Coordinación</span><h1 class="disp">Refresh por aprobar</h1></div>' +
+        '<span class="muted">El sistema propone un Refresh cuando una propiedad lleva 10 días sin servicio, sin huésped hospedado y sin llegadas en los próximos 3 días. Si nadie lo aprueba antes de la fecha propuesta, se descarta solo y vuelve a proponerse al día siguiente si la propiedad sigue igual.</span>' +
+        (h || '<div class="card"><span style="font-size:15px">No hay Refresh por aprobar.</span></div>') + '</main>' + tabs('hoy'));
+    }).catch(error);
+  }
+  ACT.aprAprobar = function (d) {
+    API.confirmarServicio(d.c).then(function () { toast('Aprobado: ya aparece en el plan del equipo.'); render(); }).catch(function () { toast('No se pudo aprobar. Intenta de nuevo.'); });
+  };
+  ACT.aprDescartar = function (d) {
+    dialogo({ titulo: 'Descartar Refresh', texto: 'No se programa. Si la propiedad sigue sin servicio, el sistema lo vuelve a proponer mañana.', campo: true, opcional: true, placeholder: 'Motivo (opcional), ej. el owner está en la propiedad', aceptar: 'Descartar' }).then(function (c) {
+      if (c === null) return;
+      API.descartarServicio(d.c, c).then(function () { toast('Refresh descartado.'); render(); }).catch(function () { toast('No se pudo guardar. Intenta de nuevo.'); });
+    });
+  };
+
   // ---------- Tarifas del equipo ----------
   // Proponen las personas del equipo que ven pagos; coordinación aprueba un acuerdo por un año.
   var TAMANOS = ['S', 'M', 'L', 'XL'];
@@ -724,6 +760,7 @@
     else if (p[1] === 'pago' && verPagos()) vistaPago();
     else if (p[1] === 'indicadores') vistaIndicadores(q);
     else if (p[1] === 'tarifas') vistaTarifas();
+    else if (p[1] === 'aprobar') vistaAprobar();
     else vistaHoy();
     return new Promise(function (res) { setTimeout(res, 350); });
   }

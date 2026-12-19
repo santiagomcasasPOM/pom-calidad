@@ -123,6 +123,11 @@
   var TIPOS_TARIFA = ['Refresh', 'Check-in', 'Check-out', 'Check-out + Check-in', 'Profunda', 'Limpieza general con huésped'];
   // Horas estándar (con 30 min de margen). El servidor manda las vigentes; estas son las de partida.
   var DURACIONES = { 'Refresh': [2, 2.5, 3, 3.5], 'Check-in': [2.5, 3, 3.5, 4.5], 'Check-out': [2.5, 3.5, 4.5, 5.5], 'Check-out + Check-in': [3, 4, 5, 6], 'Profunda': [4.5, 5.5, 7, 8.5], 'Limpieza general con huésped': [1.5, 2, 2.5, 3] };
+  function demoQuitarPorConfirmar(codigo) {
+    return Store.get('demoPorConfirmar').then(function (l) {
+      return Store.set('demoPorConfirmar', (l || []).filter(function (x) { return x.codigo !== codigo; }));
+    }).then(function () { return { ok: true }; });
+  }
   // Como hará el servidor: el monto sale del acuerdo vigente del equipo; sin acuerdo, null.
   function demoConTarifas(lista) {
     var u = (sesion && sesion.usuario) || {};
@@ -218,6 +223,27 @@
       if (C.DEMO) return Promise.resolve(demoDatos().propiedades.map(function (p) { return { id: p }; }));
       return getJSON('propiedades-activas').then(function (r) { return r.propiedades || r; });
     },
+    // ---------- Refresh automáticos que esperan aprobación de coordinación ----------
+    porConfirmar: function () {
+      if (C.DEMO) return Store.get('demoPorConfirmar').then(function (l) {
+        if (l) return { servicios: l };
+        var m = hoyISO(1);
+        l = [
+          { codigo: 'QUALI-0000901', propiedad: 'Mistiq Gardens - 023', tipo: 'Refresh', tamano: 'S', equipo: 'Limpi-Ar', fechaISO: m, inicio: '09:00', fin: '11:00', origen: 'Plan automático · Refresh', motivo: '12 días sin servicio. Sin huésped hospedado y sin llegadas en los próximos 3 días.' },
+          { codigo: 'QUALI-0000902', propiedad: 'Xibalba 218', tipo: 'Refresh', tamano: 'M', equipo: 'Limpi-Ar', fechaISO: m, inicio: '09:00', fin: '11:30', origen: 'Plan automático · Refresh', motivo: '15 días sin servicio. Sin huésped hospedado y sin llegadas en los próximos 3 días.' }];
+        return Store.set('demoPorConfirmar', l).then(function () { return { servicios: l }; });
+      });
+      return getJSON('por-confirmar');
+    },
+    confirmarServicio: function (codigo) {
+      if (C.DEMO) return demoQuitarPorConfirmar(codigo);
+      return post('confirmar-servicio', { codigo: codigo });
+    },
+    descartarServicio: function (codigo, motivo) {
+      if (C.DEMO) return demoQuitarPorConfirmar(codigo);
+      return post('descartar-servicio', { codigo: codigo, motivo: motivo || '' });
+    },
+
     // ---------- Tarifas: el equipo propone, coordinación aprueba un acuerdo por un año ----------
     // estado: borrador | enviada | cambios | vigente
     tarifas: function () {

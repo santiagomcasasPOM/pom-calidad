@@ -942,7 +942,43 @@
     if (i >= 0) h.slice(i + 1).split('&').forEach(function (kv) { var p = kv.split('='); q[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || ''); });
     return q;
   }
+  // ---------- actualización silenciosa ----------
+  // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
+  // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
+  // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
+  var VERSION = 'v13';
+  var versionNueva = null, ultimaCarga = 0;
+  var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|login)?(\?.*)?$/;
+  function pantallaSegura() {
+    var h = location.hash || '#/hoy', ae = document.activeElement;
+    return SEGURAS.test(h) && !document.querySelector('[role=dialog]') && !(ae && ae.matches && ae.matches('input,textarea,select'));
+  }
+  function aplicarSiSeguro() {
+    if (!versionNueva || !pantallaSegura()) return false;
+    try { if (sessionStorage.getItem('pomRecarga') === versionNueva) return false; sessionStorage.setItem('pomRecarga', versionNueva); } catch (e) {}
+    location.reload(); return true;
+  }
+  function revisarVersion() {
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.v || j.v === VERSION) return;
+      versionNueva = j.v;
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(function (reg) { if (reg) reg.update(); }).catch(function () {});
+      aplicarSiSeguro();
+    }).catch(function () {});
+  }
+  // Datos frescos al volver a la app: como mucho una vez cada 3 minutos y solo en pantallas de consulta (cuida las ejecuciones de n8n).
+  var REFRESCO_MS = 3 * 60 * 1000;
+  function alVolver() {
+    if (document.visibilityState !== 'visible') return;
+    revisarVersion();
+    if (S.usuario && pantallaSegura() && Date.now() - ultimaCarga > REFRESCO_MS && navigator.onLine !== false) render();
+  }
+  document.addEventListener('visibilitychange', alVolver);
+  window.addEventListener('pageshow', function (e) { if (e.persisted) alVolver(); });
+  setInterval(function () { if (document.visibilityState === 'visible') revisarVersion(); }, 30 * 60 * 1000);
+
   function render() {
+    ultimaCarga = Date.now();
     var h = (location.hash || '#/hoy').split('?')[0], q = parseQ(), p = h.split('/');
     if (!S.usuario) { vistaLogin(1); return Promise.resolve(); }
     if (h === '#/login') { ir('#/hoy'); return Promise.resolve(); }
@@ -972,7 +1008,7 @@
     if (t.type === 'checkbox' || t.tagName === 'SELECT') IN[t.dataset.in](t.dataset, t);
     else if (t.tagName === 'TEXTAREA') { var y = window.scrollY; setTimeout(function () { render().then(function () { window.scrollTo(0, y); }); }, 150); }
   });
-  window.addEventListener('hashchange', function () { render(); });
+  window.addEventListener('hashchange', function () { if (aplicarSiSeguro()) return; render(); });
   window.addEventListener('online', function () { render(); });
   window.addEventListener('offline', function () { render(); });
   API.alCambiarCola = function () { API.pendientesEnCola().then(function (n) { var cambio = n !== S.pend; S.pend = n; if (cambio && !document.activeElement.matches('textarea,input')) render(); }); };
@@ -981,5 +1017,5 @@
   Store.get('sesion').then(function (s) {
     if (s && s.token) { API.sesion(s); S.usuario = s.usuario; }
     return API.pendientesEnCola();
-  }).then(function (n) { S.pend = n; API.procesarCola(); render(); }).catch(function () { render(); });
+  }).then(function (n) { S.pend = n; API.procesarCola(); render(); revisarVersion(); }).catch(function () { render(); });
 })();

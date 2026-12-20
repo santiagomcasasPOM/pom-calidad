@@ -12,3 +12,12 @@ Web app para los equipos de limpieza y operaciones de POM Living: plan del día 
 - `DEMO: false` → usa los webhooks de `API_BASE`.
 
 El código no contiene claves: cada persona entra con un código que recibe en su correo y obtiene un token de sesión.
+
+## Publicar una versión nueva
+Antes de cada `git push` con cambios en la app, subir la versión en los tres lugares a la vez:
+
+```sh
+sh bump-version.sh 14   # el número siguiente
+```
+
+Los teléfonos que tengan la app abierta la toman solos al volver a la app, en una pantalla segura (Hoy, Semana, Indicadores…), nunca en medio de un checklist o formulario. No hace falta pedir que recarguen.

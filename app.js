@@ -142,9 +142,14 @@
     if (verPagos() && S.usuario.rol !== 'coordinador') t.push(['#/pago', 'pago', 'Mi pago']);
     return '<nav class="tabs" style="grid-template-columns:repeat(' + t.length + ',1fr)">' + t.map(function (x) { return '<a href="' + x[0] + '" class="' + (on === x[1] ? 'on' : '') + '">' + ICON[x[1]] + '<span>' + x[2] + '</span></a>'; }).join('') + '</nav>';
   }
+  // n8n puede mandar la llegada como hora ("15:00") o solo como sí/no (true, "Si"). Nunca se muestra "true".
+  function horaLlegada(v) { var m = /^(\d{1,2}):(\d{2})/.exec(typeof v === 'string' ? v.trim() : ''); return m ? m[1].padStart(2, '0') + ':' + m[2] : ''; }
+  function tieneLlegada(sv) { var v = sv && sv.llegada; return v === true || /^(true|s[ií])$/i.test(String(v == null ? '' : v).trim()) || !!horaLlegada(v); }
+  function diaLlegada(sv) { return sv.llegadaDia || (sv.fechaISO === hoy() ? 'hoy' : ''); }
+  function textoLlegada(sv) { var d = diaLlegada(sv), h = horaLlegada(sv.llegada); return 'Llegada' + (d ? ' ' + d : '') + (h ? ' ' + h : ''); }
   function etiqueta(sv) {
     var h = '';
-    if (sv.llegada) h += '<span class="tag llegada">Llegada ' + esc(sv.llegadaDia || 'hoy') + ' ' + esc(sv.llegada) + '</span>';
+    if (tieneLlegada(sv)) h += '<span class="tag llegada">' + esc(textoLlegada(sv)) + '</span>';
     if (sv.cambio) h += '<span class="tag ' + (sv.cambio === 'Nuevo' ? 'nuevo' : (sv.cambio === 'Cancelado' ? 'cancel' : 'cambio')) + '">' + esc(sv.cambio) + (sv.visto ? '' : ' · sin ver') + '</span>';
     return h;
   }
@@ -245,7 +250,7 @@
       return Promise.all(ss.map(function (sv) { return borrador(sv.codigo).then(function (b) { sv._b = b; return sv; }); }));
     }).then(function (ss) {
       var activos = ss.filter(function (x) { return x.estado !== 'CANCELADO'; });
-      var llegan = activos.filter(function (x) { return x.llegada && x.llegadaDia === 'hoy'; }).length;
+      var llegan = activos.filter(function (x) { return tieneLlegada(x) && diaLlegada(x) === 'hoy'; }).length;
       var tarifas = activos.map(function (x) { return x.tarifa; });
       var cobro = tarifas.every(function (t) { return typeof t === 'number'; }) && tarifas.length ? '$' + tarifas.reduce(function (a, b) { return a + b; }, 0).toLocaleString('es-MX') : '$ —';
       var lista = ss.map(function (sv) {
@@ -976,7 +981,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v18';
+  var VERSION = 'v19';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|login)?(\?.*)?$/;
   function pantallaSegura() {

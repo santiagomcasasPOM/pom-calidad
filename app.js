@@ -541,7 +541,7 @@
       pinta(top() + avisos() + '<main style="padding-bottom:150px"><div class="head"><span class="lbl">Reporte rápido' + (sv ? ' · ' + esc(sv.codigo) : '') + '</span><h1 class="disp">Mantenimiento y limpieza</h1></div>' +
         '<div class="seg" role="group" aria-label="Tipo de reporte">' + seg + '</div>' +
         '<label class="f"><span class="lbl">Propiedad</span><select class="fld" id="rProp" data-in="rProp">' + (prop ? '' : '<option value="">Elige la propiedad</option>') + ordenProps(props).map(function (p) { return '<option value="' + esc(p.id) + '" ' + (p.id === prop ? 'selected' : '') + '>' + esc(p.id) + '</option>'; }).join('') + '</select></label>' +
-        cuerpo + '</main><div class="foot" style="bottom:62px"><button class="btn" data-act="rEnviar" data-s="' + esc(q.s || '') + '">' + (t === 'limp' ? 'Solicitar limpieza' : (t === 'falt' ? 'Enviar faltante' : 'Enviar a Mantenimiento')) + '</button></div>' + tabs('rep'));
+        cuerpo + '</main><div class="foot" style="bottom:62px"><button class="btn" id="btnREnviar" data-act="rEnviar" data-s="' + esc(q.s || '') + '">' + (t === 'limp' ? 'Solicitar limpieza' : (t === 'falt' ? 'Enviar faltante' : 'Enviar a Mantenimiento')) + '</button></div>' + tabs('rep'));
     }).catch(error);
   }
   ACT.rTipo = function (d) { R.tipo = d.v; R.prop = (document.getElementById('rProp') || {}).value || R.prop; render(); };
@@ -561,10 +561,13 @@
       if (R.tipo === 'falt' && !R.quien) return toast('Indica quién lo repone.');
       Object.assign(campos, { tipo: R.tipo === 'mant' ? 'mantenimiento' : 'compra', area: v('rArea'), description: desc, priority: R.tipo === 'mant' ? v('rPrio') : '', categoria_compra: R.tipo === 'falt' ? desc : '', compra_a_cargo: R.tipo === 'falt' ? (R.quien === 'yo' ? 'Equipo' : 'Operaciones POM') : '' });
     }
+    if (R.enviando) return;
+    R.enviando = true;
+    var listo = ocupado('btnREnviar', 'Enviando…');
     API.reporte(campos, R.tipo === 'limp' ? null : R.foto).then(function () {
       toast(R.tipo === 'limp' ? 'Limpieza solicitada.' : 'Reporte enviado.');
       R = { tipo: R.tipo, foto: null }; render();
-    });
+    }, function () { R.enviando = false; listo(); toast('No se pudo enviar. Prueba otra vez.'); });
   };
 
   // ---------- Mi pago ----------
@@ -981,7 +984,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v19';
+  var VERSION = 'v20';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|login)?(\?.*)?$/;
   function pantallaSegura() {

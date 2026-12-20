@@ -524,7 +524,7 @@
           '<div class="row" style="justify-content:flex-start">' + (R.foto ? '<img class="thumb" src="' + objURL(R.foto) + '" alt="">' : '') + '<button class="btn sec2 sm" data-act="rFoto">' + ICON.cam + (R.foto ? 'Repetir foto' : 'Tomar foto') + '</button></div>';
       pinta(top() + avisos() + '<main style="padding-bottom:150px"><div class="head"><span class="lbl">Reporte rápido' + (sv ? ' · ' + esc(sv.codigo) : '') + '</span><h1 class="disp">Mantenimiento y limpieza</h1></div>' +
         '<div class="seg" role="group" aria-label="Tipo de reporte">' + seg + '</div>' +
-        '<label class="f"><span class="lbl">Propiedad</span><select class="fld" id="rProp" data-in="rProp">' + (prop ? '' : '<option value="">Elige la propiedad</option>') + props.map(function (p) { return '<option ' + (p.id === prop ? 'selected' : '') + '>' + esc(p.id) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="f"><span class="lbl">Propiedad</span><select class="fld" id="rProp" data-in="rProp">' + (prop ? '' : '<option value="">Elige la propiedad</option>') + ordenProps(props).map(function (p) { return '<option ' + (p.id === prop ? 'selected' : '') + '>' + esc(p.id) + '</option>'; }).join('') + '</select></label>' +
         cuerpo + '</main><div class="foot" style="bottom:62px"><button class="btn" data-act="rEnviar" data-s="' + esc(q.s || '') + '">' + (t === 'limp' ? 'Solicitar limpieza' : (t === 'falt' ? 'Enviar faltante' : 'Enviar a Mantenimiento')) + '</button></div>' + tabs('rep'));
     }).catch(error);
   }
@@ -680,6 +680,14 @@
     if (tipo === 'Especial') return 'Sanit Solutions';
     return /kaoba|tankah/i.test(prop || '') ? 'Kaoba Team' : 'Limpi-Ar';
   }
+  // Lista completa de propiedades activas del Maestro de Owners, en orden alfabético; la búsqueda ignora acentos y mayúsculas.
+  function sinAcentos(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  function ordenProps(l) { return (l || []).slice().sort(function (a, b) { return sinAcentos(a.id).localeCompare(sinAcentos(b.id), 'es', { numeric: true }); }); }
+  function filtraProps(l, q) { q = sinAcentos(q).trim(); return ordenProps(l).filter(function (p) { return !q || q.split(/\s+/).every(function (w) { return sinAcentos(p.id).indexOf(w) >= 0; }); }); }
+  function cuentaProps(n, total) { return n === total ? total + ' propiedades activas' : n + ' de ' + total + ' propiedades'; }
+  function filasProps(l) {
+    return l.map(function (p) { return '<button class="row" style="background:none;border:0;padding:9px 2px;text-align:left;width:100%" data-act="nProp" data-p="' + esc(p.id) + '"><span style="font-size:15px">' + esc(p.id) + (p.provisional ? ' <span class="muted" style="font-size:12px">· provisional</span>' : '') + '</span><span class="muted" style="font-size:12px">' + esc(p.tamano || '—') + '</span></button>'; }).join('') || '<span class="muted">No hay coincidencias.</span>';
+  }
   function sumarHoras(h, horas) { var m = aMin(h); if (m == null || !horas) return ''; m = Math.min(m + Math.round(horas * 60), 23 * 60 + 45); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
   function durNueva() { var d = (API.duraciones() || {})[N.tipo], i = TAM_IDX[N.tamano]; return d && i != null ? d[i] : null; }
   function vistaNuevo() {
@@ -692,15 +700,16 @@
   }
   function pintaNuevo() {
     var props = N.props || [], q = (N.busca || '').toLowerCase();
-    var lista = props.filter(function (p) { return !q || (p.id || '').toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
+    var lista = filtraProps(props, q);
     var dur = durNueva(), autoFin = sumarHoras(N.inicio, dur || 3);
     if (!N.finTocado) N.fin = autoFin;
     if (!N.eqTocado) N.equipo = equipoPorRegla(N.propiedad, N.tipo);
     var eqs = EQUIPOS.indexOf(N.equipo) < 0 ? EQUIPOS.concat([N.equipo]) : EQUIPOS;
     var propSel = N.propiedad
       ? '<div class="card" style="gap:4px;border-top:2px solid var(--cenote)"><div class="row"><span class="prop">' + esc(N.propiedad) + '</span><button class="btn sec2" style="min-height:34px;padding:4px 12px;font-size:13px" data-act="nCambiarProp">Cambiar</button></div><span class="muted">Tamaño ' + esc(N.tamano || '—') + ' · ' + esc(N.tipoProp || '—') + '</span></div>'
-      : '<input class="fld" id="nBusca" placeholder="Buscar propiedad" data-in="nBusca" value="' + esc(N.busca || '') + '" autocomplete="off"><div class="list" id="nLista">' +
-        (lista.map(function (p) { return '<button class="row" style="background:none;border:0;padding:8px 2px;text-align:left;width:100%" data-act="nProp" data-p="' + esc(p.id) + '"><span style="font-size:15px">' + esc(p.id) + '</span><span class="muted" style="font-size:12px">' + esc(p.tamano || '—') + '</span></button>'; }).join('') || '<span class="muted">No hay coincidencias.</span>') + '</div>';
+      : '<input class="fld" id="nBusca" placeholder="Buscar entre ' + props.length + ' propiedades" data-in="nBusca" value="' + esc(N.busca || '') + '" autocomplete="off">' +
+        '<span class="muted" id="nCuenta" style="font-size:12px">' + cuentaProps(lista.length, props.length) + '</span>' +
+        '<div class="list" id="nLista" style="max-height:340px;overflow-y:auto">' + filasProps(lista) + '</div>';
     pinta(top({ back: '#/hoy', sup: 'Coordinación', titulo: 'Nuevo servicio' }) + avisos() +
       '<main style="padding-bottom:150px"><div class="head"><span class="lbl">Coordinación</span><h1 class="disp">Nuevo servicio</h1></div>' +
       '<section class="sec"><span class="lbl">1 · Propiedad</span>' + propSel + '</section>' +
@@ -725,9 +734,10 @@
   ACT.nuevoServicio = function () { N = null; ir('#/nuevo'); };
   IN.nBusca = function (d, el) {
     N.busca = el.value; N.enfocar = true;
-    var q = el.value.toLowerCase(), l = (N.props || []).filter(function (p) { return !q || p.id.toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
-    var box = document.getElementById('nLista'); if (!box) return;
-    box.innerHTML = l.map(function (p) { return '<button class="row" style="background:none;border:0;padding:8px 2px;text-align:left;width:100%" data-act="nProp" data-p="' + esc(p.id) + '"><span style="font-size:15px">' + esc(p.id) + '</span><span class="muted" style="font-size:12px">' + esc(p.tamano || '—') + '</span></button>'; }).join('') || '<span class="muted">No hay coincidencias.</span>';
+    var l = filtraProps(N.props || [], el.value);
+    var box = document.getElementById('nLista'), c = document.getElementById('nCuenta'); if (!box) return;
+    box.innerHTML = filasProps(l); box.scrollTop = 0;
+    if (c) c.textContent = cuentaProps(l.length, (N.props || []).length);
   };
   IN.nCampo = function (d, el) {
     N[d.k] = el.value;
@@ -946,7 +956,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v13';
+  var VERSION = 'v14';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|login)?(\?.*)?$/;
   function pantallaSegura() {

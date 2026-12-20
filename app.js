@@ -156,7 +156,11 @@
   function cargando() { $app.innerHTML = top() + '<div class="cargando" role="status" aria-live="polite"><div class="spin"></div><span class="muted">Cargando…</span></div>'; }
   function error(e) {
     if (e && e.sesion) { salir(); return; }
-    pinta(top() + avisos() + '<main><div class="card"><b>No se pudo cargar.</b><span class="muted">Revisa tu señal. Lo que ya capturaste está guardado en el teléfono.</span><button class="btn" data-act="recargar">Reintentar</button></div></main>' + tabs(''));
+    var porque = !e || (!e.status && !(e instanceof TypeError) && !/fetch|network|abort/i.test(String(e.message || e.name || '')))
+      ? 'La app no pudo leer la respuesta del servidor' + (e && e.message ? ' (' + e.message + ')' : '') + '. Avísale a Santiago o a Alfonso.'
+      : motivoError(e);
+    try { console.error('[POM] Error al cargar', location.hash, e); } catch (x) {}
+    pinta(top() + avisos() + '<main><div class="card"><b>No se pudo cargar.</b><span class="muted">' + esc(porque) + ' Lo que ya capturaste está guardado en el teléfono.</span><button class="btn" data-act="recargar">Reintentar</button></div></main>' + tabs(''));
   }
 
   // ---------- entrar con correo ----------
@@ -524,7 +528,7 @@
           '<div class="row" style="justify-content:flex-start">' + (R.foto ? '<img class="thumb" src="' + objURL(R.foto) + '" alt="">' : '') + '<button class="btn sec2 sm" data-act="rFoto">' + ICON.cam + (R.foto ? 'Repetir foto' : 'Tomar foto') + '</button></div>';
       pinta(top() + avisos() + '<main style="padding-bottom:150px"><div class="head"><span class="lbl">Reporte rápido' + (sv ? ' · ' + esc(sv.codigo) : '') + '</span><h1 class="disp">Mantenimiento y limpieza</h1></div>' +
         '<div class="seg" role="group" aria-label="Tipo de reporte">' + seg + '</div>' +
-        '<label class="f"><span class="lbl">Propiedad</span><select class="fld" id="rProp" data-in="rProp">' + (prop ? '' : '<option value="">Elige la propiedad</option>') + ordenProps(props).map(function (p) { return '<option value="' + esc(p.id) + '" ' + (p.id === prop ? 'selected' : '') + '>' + esc(p.id) + (esActiva(p) ? '' : ' (' + esc(p.estado) + ')') + '</option>'; }).join('') + '</select></label>' +
+        '<label class="f"><span class="lbl">Propiedad</span><select class="fld" id="rProp" data-in="rProp">' + (prop ? '' : '<option value="">Elige la propiedad</option>') + ordenProps(props).map(function (p) { return '<option value="' + esc(p.id) + '" ' + (p.id === prop ? 'selected' : '') + '>' + esc(p.id) + '</option>'; }).join('') + '</select></label>' +
         cuerpo + '</main><div class="foot" style="bottom:62px"><button class="btn" data-act="rEnviar" data-s="' + esc(q.s || '') + '">' + (t === 'limp' ? 'Solicitar limpieza' : (t === 'falt' ? 'Enviar faltante' : 'Enviar a Mantenimiento')) + '</button></div>' + tabs('rep'));
     }).catch(error);
   }
@@ -688,11 +692,10 @@
   function esActiva(p) { return !p.estado || /activa/i.test(p.estado); }
   function cuentaProps(n, total, l) {
     var act = (l || []).filter(esActiva).length, otras = (l || []).length - act;
-    if (n !== total) return n + ' de ' + total + ' propiedades';
-    return total + ' propiedades' + (otras ? ' · ' + act + ' activas y ' + otras + ' en onboarding, propuesta o stand by' : ' activas');
+    return n !== total ? n + ' de ' + total + ' propiedades' : total + ' propiedades';
   }
   function filasProps(l) {
-    return l.map(function (p) { return '<button class="row" style="background:none;border:0;padding:9px 2px;text-align:left;width:100%" data-act="nProp" data-p="' + esc(p.id) + '"><span style="font-size:15px">' + esc(p.id) + (p.provisional ? ' <span class="muted" style="font-size:12px">· provisional</span>' : '') + (esActiva(p) ? '' : ' <span class="tag" style="font-size:11px;padding:1px 6px">' + esc(p.estado) + '</span>') + '</span><span class="muted" style="font-size:12px">' + esc(p.tamano || '—') + '</span></button>'; }).join('') || '<span class="muted">No hay coincidencias.</span>';
+    return l.map(function (p) { return '<button class="row" style="background:none;border:0;padding:9px 2px;text-align:left;width:100%" data-act="nProp" data-p="' + esc(p.id) + '"><span style="font-size:15px">' + esc(p.id) + (p.provisional ? ' <span class="muted" style="font-size:12px">· provisional</span>' : '') + '</span><span class="muted" style="font-size:12px">' + esc(p.tamano || '—') + '</span></button>'; }).join('') || '<span class="muted">No hay coincidencias.</span>';
   }
   function sumarHoras(h, horas) { var m = aMin(h); if (m == null || !horas) return ''; m = Math.min(m + Math.round(horas * 60), 23 * 60 + 45); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
   function durNueva() { var d = (API.duraciones() || {})[N.tipo], i = TAM_IDX[N.tamano]; return d && i != null ? d[i] : null; }
@@ -712,7 +715,7 @@
     if (!N.eqTocado) N.equipo = equipoPorRegla(N.propiedad, N.tipo);
     var eqs = EQUIPOS.indexOf(N.equipo) < 0 ? EQUIPOS.concat([N.equipo]) : EQUIPOS;
     var propSel = N.propiedad
-      ? '<div class="card" style="gap:4px;border-top:2px solid var(--cenote)"><div class="row"><span class="prop">' + esc(N.propiedad) + '</span><button class="btn sec2" style="min-height:34px;padding:4px 12px;font-size:13px" data-act="nCambiarProp">Cambiar</button></div><span class="muted">Tamaño ' + esc(N.tamano || '—') + ' · ' + esc(N.tipoProp || '—') + (N.estadoProp && !/activa/i.test(N.estadoProp) ? ' · ' + esc(N.estadoProp) : '') + '</span>' + (N.tamano ? '' : '<span class="muted" style="font-size:12px;color:#9a4b33">Sin tamaño en el Maestro de Owners: el fin no se calcula solo, pon el horario a mano.</span>') + '</div>'
+      ? '<div class="card" style="gap:4px;border-top:2px solid var(--cenote)"><div class="row"><span class="prop">' + esc(N.propiedad) + '</span><button class="btn sec2" style="min-height:34px;padding:4px 12px;font-size:13px" data-act="nCambiarProp">Cambiar</button></div><span class="muted">Tamaño ' + esc(N.tamano || '—') + ' · ' + esc(N.tipoProp || '—') +  '</span>' + (N.tamano ? '' : '<span class="muted" style="font-size:12px;color:#9a4b33">Sin tamaño en el Maestro de Owners: el fin no se calcula solo, pon el horario a mano.</span>') + '</div>'
       : '<input class="fld" id="nBusca" placeholder="Buscar entre ' + props.length + ' propiedades" data-in="nBusca" value="' + esc(N.busca || '') + '" autocomplete="off">' +
         '<span class="muted" id="nCuenta" style="font-size:12px">' + cuentaProps(lista.length, props.length, props) + '</span>' +
         '<div class="list" id="nLista" style="max-height:340px;overflow-y:auto">' + filasProps(lista) + '</div>';
@@ -962,7 +965,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v15';
+  var VERSION = 'v16';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|login)?(\?.*)?$/;
   function pantallaSegura() {

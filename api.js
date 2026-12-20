@@ -27,7 +27,7 @@
   function getJSON(path, q) {
     return fetch(url(path, q), conTiempo({ headers: headers() })).then(function (r) {
       if (r.status === 401) { var e = new Error('sesion'); e.sesion = true; throw e; }
-      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (!r.ok) { var e2 = new Error('HTTP ' + r.status); e2.status = r.status; throw e2; }
       return r.json();
     });
   }
@@ -156,6 +156,33 @@
         return x;
       });
     });
+  }
+  // n8n puede mandar las tarifas como texto JSON, con otros nombres de campo o sin los equipos que todavía no propusieron.
+  // Se ordena todo a la forma que usa la app, para que una diferencia de formato no rompa la pantalla.
+  function normalizarTarifas(d) {
+    d = d || {}; if (Array.isArray(d)) d = { equipos: d };
+    var u = (sesion && sesion.usuario) || {};
+    var leer = function (t) { if (typeof t === 'string') { try { t = JSON.parse(t); } catch (e) { t = {}; } } return t && typeof t === 'object' ? t : {}; };
+    var una = function (p, e) {
+      p = p || {};
+      var x = {
+        equipo: p.equipo || p.Equipo || e, estado: String(p.estado || p.Estado || 'borrador').toLowerCase().trim(),
+        tarifas: leer(p.tarifas || p['Tarifas (JSON)'] || p.tarifasJSON),
+        enviadaPor: p.enviadaPor || p['Enviada por'] || '', fechaEnvio: String(p.fechaEnvio || p['Fecha envío'] || '').slice(0, 10),
+        comentario: p.comentario || p.Comentario || '', motivo: p.motivo || '', resueltaPor: p.resueltaPor || p['Resuelta por'] || '',
+        vigenteDesde: String(p.vigenteDesde || p['Vigente desde'] || '').slice(0, 10), vigenteHasta: String(p.vigenteHasta || p['Vigente hasta'] || '').slice(0, 10),
+        acuerdo: p.acuerdo ? Object.assign({}, p.acuerdo, { tarifas: leer(p.acuerdo.tarifas) }) : null
+      };
+      if (['borrador', 'enviada', 'cambios', 'vigente'].indexOf(x.estado) < 0) x.estado = 'borrador';
+      return x;
+    };
+    var r = { tipos: d.tipos && d.tipos.length ? d.tipos : TIPOS_TARIFA, duraciones: d.duraciones && Object.keys(d.duraciones).length ? d.duraciones : DURACIONES };
+    if (u.rol === 'coordinador') {
+      var lista = (d.equipos || d.propuestas || (d.propuesta ? [d.propuesta] : [])).map(function (p) { return una(p); });
+      ['Limpi-Ar', 'Kaoba Team'].forEach(function (e) { if (!lista.some(function (p) { return p.equipo === e; })) lista.push(una(null, e)); });
+      r.equipos = lista;
+    } else r.propuesta = una(d.propuesta || (d.equipos && d.equipos[0]), u.equipo);
+    return r;
   }
   function demoTarifa(equipo, fn) {
     var u = (sesion && sesion.usuario) || {}, e = equipo || u.equipo;
@@ -310,7 +337,7 @@
         if (u.rol === 'coordinador') return Object.assign(base, { equipos: ['Limpi-Ar', 'Kaoba Team'].map(de) });
         return Object.assign(base, { propuesta: de(u.equipo) });
       });
-      return getJSON('tarifas');
+      return getJSON('tarifas').then(normalizarTarifas);
     },
     tarifasGuardar: function (tarifas) {
       if (C.DEMO) return demoTarifa(null, function (p) { p.tarifas = tarifas; });

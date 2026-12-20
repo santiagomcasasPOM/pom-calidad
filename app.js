@@ -245,7 +245,7 @@
       }).join('') || '<div class="card"><span class="muted">No tienes servicios hoy.</span></div>';
       pinta(top() + avisos() + '<main><div class="head"><span class="lbl">' + esc(fechaLarga(d)) + ' · ' + esc(nombreEquipo(S.usuario.equipo)) + '</span><h1 class="disp">Hoy</h1></div>' +
         '<div class="kpis"' + (verPagos() ? '' : ' style="grid-template-columns:1fr 1fr"') + '><div><b>' + activos.length + '</b><span>servicios</span></div><div><b>' + llegan + '</b><span>llegan hoy</span></div>' + (verPagos() ? '<div><b>' + cobro + '</b><span>' + (esCoord() ? 'costo externo hoy' : 'a cobrar hoy') + '</span></div>' : '') + '</div>' +
-        aviso + lista + '</main>' + tabs('hoy'));
+        (esCoord() ? '<button class="btn" data-act="nuevoServicio" style="margin-bottom:4px">+ Nuevo servicio</button>' : '') + aviso + lista + '</main>' + tabs('hoy'));
     }).catch(error);
   }
 
@@ -656,6 +656,98 @@
     });
   };
 
+  // ---------- Nuevo servicio (solo coordinación) ----------
+  // Lo crea un coordinador: queda PROGRAMADO directo (no pasa por aprobación).
+  var TIPOS_SV = ['Refresh', 'Check-in', 'Check-out', 'Check-out + Check-in', 'Profunda', 'Limpieza general con huésped', 'Especial'];
+  var TAM_IDX = { S: 0, M: 1, L: 2, XL: 3 };
+  var N = null;
+  function equipoPorRegla(prop, tipo) {
+    if (tipo === 'Especial') return 'Sanit Solutions';
+    return /kaoba|tankah/i.test(prop || '') ? 'Kaoba Team' : 'Limpi-Ar';
+  }
+  function sumarHoras(h, horas) { var m = aMin(h); if (m == null || !horas) return ''; m = Math.min(m + Math.round(horas * 60), 23 * 60 + 45); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+  function durNueva() { var d = (API.duraciones() || {})[N.tipo], i = TAM_IDX[N.tamano]; return d && i != null ? d[i] : null; }
+  function vistaNuevo() {
+    if (!esCoord()) return ir('#/hoy');
+    cargando();
+    API.propiedades().then(function (props) {
+      N = N || { tipo: 'Refresh', fechaISO: sumar(hoy(), 1), inicio: '09:00', cobro: 'POM (sin cobro)', busca: '' };
+      N.props = props; pintaNuevo();
+    }).catch(error);
+  }
+  function pintaNuevo() {
+    var props = N.props || [], q = (N.busca || '').toLowerCase();
+    var lista = props.filter(function (p) { return !q || (p.id || '').toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
+    var dur = durNueva(), autoFin = sumarHoras(N.inicio, dur || 3);
+    if (!N.finTocado) N.fin = autoFin;
+    if (!N.eqTocado) N.equipo = equipoPorRegla(N.propiedad, N.tipo);
+    var eqs = EQUIPOS.indexOf(N.equipo) < 0 ? EQUIPOS.concat([N.equipo]) : EQUIPOS;
+    var propSel = N.propiedad
+      ? '<div class="card" style="gap:4px;border-top:2px solid var(--cenote)"><div class="row"><span class="prop">' + esc(N.propiedad) + '</span><button class="btn sec2" style="min-height:34px;padding:4px 12px;font-size:13px" data-act="nCambiarProp">Cambiar</button></div><span class="muted">Tamaño ' + esc(N.tamano || '—') + ' · ' + esc(N.tipoProp || '—') + '</span></div>'
+      : '<input class="fld" id="nBusca" placeholder="Buscar propiedad" data-in="nBusca" value="' + esc(N.busca || '') + '" autocomplete="off"><div class="list" id="nLista">' +
+        (lista.map(function (p) { return '<button class="row" style="background:none;border:0;padding:8px 2px;text-align:left;width:100%" data-act="nProp" data-p="' + esc(p.id) + '"><span style="font-size:15px">' + esc(p.id) + '</span><span class="muted" style="font-size:12px">' + esc(p.tamano || '—') + '</span></button>'; }).join('') || '<span class="muted">No hay coincidencias.</span>') + '</div>';
+    pinta(top({ back: '#/hoy', sup: 'Coordinación', titulo: 'Nuevo servicio' }) + avisos() +
+      '<main style="padding-bottom:150px"><div class="head"><span class="lbl">Coordinación</span><h1 class="disp">Nuevo servicio</h1></div>' +
+      '<section class="sec"><span class="lbl">1 · Propiedad</span>' + propSel + '</section>' +
+      '<section class="sec"><span class="lbl">2 · Tipo de servicio</span><div class="chips">' + TIPOS_SV.map(function (t) { return '<button class="chip ' + (N.tipo === t ? '' : 'off') + '" data-act="nTipo" data-v="' + esc(t) + '" aria-pressed="' + (N.tipo === t) + '">' + esc(t) + '</button>'; }).join('') + '</div></section>' +
+      '<section class="sec"><span class="lbl">3 · Cuándo</span>' +
+        '<label class="f"><span class="lbl">Fecha</span><input class="fld" id="nFecha" type="date" min="' + hoy() + '" value="' + esc(N.fechaISO) + '" data-in="nCampo" data-k="fechaISO"></label>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label class="f"><span class="lbl">Inicio</span><input class="fld" id="nIni" type="time" step="900" value="' + esc(N.inicio) + '" data-in="nCampo" data-k="inicio"></label>' +
+        '<label class="f"><span class="lbl">Fin</span><input class="fld" id="nFin" type="time" step="900" value="' + esc(N.fin || '') + '" data-in="nCampo" data-k="fin"></label></div>' +
+        '<span class="muted" style="font-size:13px">' + (dur ? 'Duración estándar de ' + esc(N.tipo) + ' en tamaño ' + esc(N.tamano) + ': ' + String(dur).replace('.', ',') + ' h. El fin se calcula solo; puedes cambiarlo.' : (N.tipo === 'Especial' ? 'Especial: pon el horario que acordaste con el tercerizado.' : 'Elige la propiedad para calcular la duración.')) + '</span>' +
+        (/Check-in/.test(N.tipo) ? '<label class="f"><span class="lbl">Llegada del huésped (opcional)</span><input class="fld" id="nLleg" type="time" step="900" value="' + esc(N.llegada || '') + '" data-in="nCampo" data-k="llegada"></label>' : '') +
+      '</section>' +
+      '<section class="sec"><span class="lbl">4 · Equipo y cobro</span>' +
+        '<label class="f"><span class="lbl">Equipo' + (N.eqTocado ? '' : ' · asignado por regla') + '</span><select class="fld" id="nEq" data-in="nEq">' + eqs.map(function (e) { return '<option value="' + esc(e) + '"' + (e === N.equipo ? ' selected' : '') + '>' + esc(nombreEquipo(e)) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="f"><span class="lbl">Se cobra a</span><select class="fld" id="nCobro" data-in="nCampo" data-k="cobro">' + ['Huésped', 'Propietario', 'POM (sin cobro)'].map(function (c) { return '<option' + (c === N.cobro ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></label>' +
+        '<label class="f"><span class="lbl">Nota para el equipo (opcional)</span><textarea class="fld" id="nNota" data-in="nCampo" data-k="nota" placeholder="Ej. el owner llega a las 18:00, dejar toallas extra">' + esc(N.nota || '') + '</textarea></label>' +
+      '</section>' +
+      '<span class="muted" id="nErr" style="color:#9a4b33" role="alert"></span>' +
+      '</main><div class="foot"><button class="btn" id="btnCrear" data-act="nCrear"' + (N.propiedad ? '' : ' disabled') + '>Crear servicio</button><span class="muted" style="font-size:12px;text-align:center">Queda programado al instante y el equipo lo ve en su plan.</span></div>');
+    if (!N.propiedad) { var b = document.getElementById('nBusca'); if (b && N.enfocar) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }
+  }
+  // Cada vez que se toca "+ Nuevo servicio" el formulario empieza vacío.
+  ACT.nuevoServicio = function () { N = null; ir('#/nuevo'); };
+  IN.nBusca = function (d, el) {
+    N.busca = el.value; N.enfocar = true;
+    var q = el.value.toLowerCase(), l = (N.props || []).filter(function (p) { return !q || p.id.toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
+    var box = document.getElementById('nLista'); if (!box) return;
+    box.innerHTML = l.map(function (p) { return '<button class="row" style="background:none;border:0;padding:8px 2px;text-align:left;width:100%" data-act="nProp" data-p="' + esc(p.id) + '"><span style="font-size:15px">' + esc(p.id) + '</span><span class="muted" style="font-size:12px">' + esc(p.tamano || '—') + '</span></button>'; }).join('') || '<span class="muted">No hay coincidencias.</span>';
+  };
+  IN.nCampo = function (d, el) {
+    N[d.k] = el.value;
+    if (d.k === 'fin') N.finTocado = true;
+    if (d.k === 'inicio' && !N.finTocado) { N.fin = sumarHoras(N.inicio, durNueva() || 3); var f = document.getElementById('nFin'); if (f) f.value = N.fin; }
+  };
+  IN.nEq = function (d, el) { N.equipo = el.value; N.eqTocado = true; };
+  ACT.nProp = function (d) { var p = (N.props || []).find(function (x) { return x.id === d.p; }) || {}; N.propiedad = p.id; N.tamano = p.tamano; N.tipoProp = p.tipo; N.finTocado = false; pintaNuevo(); };
+  ACT.nCambiarProp = function () { N.propiedad = null; N.enfocar = true; pintaNuevo(); };
+  ACT.nTipo = function (d) {
+    N.tipo = d.v; N.finTocado = false;
+    if (/Check-out/.test(N.tipo) && N.inicio === '09:00') N.inicio = '11:00';
+    if (!/Check-out/.test(N.tipo) && N.inicio === '11:00') N.inicio = '09:00';
+    pintaNuevo();
+  };
+  ACT.nCrear = function () {
+    var err = document.getElementById('nErr'); err.textContent = '';
+    if (!N.propiedad) { err.textContent = 'Elige la propiedad.'; return; }
+    if (!N.fechaISO || N.fechaISO < hoy()) { err.textContent = 'Elige una fecha de hoy en adelante.'; return; }
+    if (aMin(N.inicio) == null || aMin(N.fin) == null || aMin(N.fin) <= aMin(N.inicio)) { err.textContent = 'La hora de fin tiene que ser después de la de inicio.'; return; }
+    var datos = { propiedad: N.propiedad, tipo: N.tipo, fechaISO: N.fechaISO, inicio: N.inicio, fin: N.fin, equipo: N.equipo, llegada: N.llegada || '', cobro: N.cobro, nota: (N.nota || '').trim(), tamano: N.tamano || '', tipoProp: N.tipoProp || '' };
+    var listo = ocupado('btnCrear', 'Creando…');
+    API.buscarDuplicado(datos.propiedad, datos.fechaISO, datos.tipo).then(function (dup) {
+      if (!dup) return true;
+      listo();
+      return dialogo({ titulo: 'Ya hay un ' + dup.tipo + ' ese día', texto: dup.propiedad + ' · ' + fechaCorta(dup.fechaISO) + ' · ' + dup.inicio + ' – ' + dup.fin + ' (' + dup.codigo + ').\n¿Crear otro igual de todos modos?', aceptar: 'Crear otro', cancelar: 'Volver' }).then(function (ok) { if (ok) listo = ocupado('btnCrear', 'Creando…'); return !!ok; });
+    }).then(function (seguir) {
+      if (!seguir) return;
+      return API.crearServicio(datos).then(function (r) {
+        N = null; toast('Servicio creado' + (r && r.codigo ? ': ' + r.codigo : '') + '.');
+        ir(r && r.codigo ? '#/s/' + r.codigo : '#/hoy');
+      });
+    }).catch(function (e) { listo(); if (e && e.sesion) return salir(); err.textContent = 'No se pudo crear. Revisa la señal e intenta de nuevo.'; });
+  };
+
   // ---------- Editar servicio (solo coordinación) ----------
   var EQUIPOS = ['Limpi-Ar', 'Kaoba Team', 'Sanit Solutions'];
   function editable(sv) { return sv.estado === 'PROGRAMADO' || sv.estado === 'POR CONFIRMAR'; }
@@ -841,6 +933,7 @@
     var r = Promise.resolve();
     if (p[1] === 's' && p[2]) vistaServicio(p[2]);
     else if (p[1] === 'editar' && p[2]) vistaEditar(p[2]);
+    else if (p[1] === 'nuevo') vistaNuevo();
     else if (p[1] === 'c' && p[2]) vistaChecklist(p[2], +p[3] || 0);
     else if (p[1] === 'fin' && p[2]) vistaCierre(p[2]);
     else if (p[1] === 'semana') vistaSemana(q);

@@ -131,9 +131,10 @@
   var DURACIONES = { 'Refresh': [2, 2.5, 3, 3.5], 'Check-in': [2.5, 3, 3.5, 4.5], 'Check-out': [2.5, 3.5, 4.5, 5.5], 'Check-out + Check-in': [3, 4, 5, 6], 'Profunda': [4.5, 5.5, 7, 8.5], 'Limpieza general con huésped': [1.5, 2, 2.5, 3] };
   // Ediciones de coordinación guardadas en el teléfono (solo demostración).
   function demoEditados() {
-    return Store.get('demoEdits').then(function (ed) {
-      ed = ed || {};
-      return demoVisibles().map(function (x) { return Object.assign({}, x, ed[x.codigo] || {}); });
+    return Promise.all([Store.get('demoEdits'), Store.get('demoNuevos')]).then(function (r) {
+      var ed = r[0] || {}, u = (sesion && sesion.usuario) || {};
+      var nuevos = (r[1] || []).filter(function (x) { return u.rol === 'coordinador' || x.equipo === u.equipo; });
+      return demoVisibles().concat(nuevos).map(function (x) { return Object.assign({}, x, ed[x.codigo] || {}); });
     });
   }
   function demoQuitarPorConfirmar(codigo) {
@@ -235,9 +236,32 @@
       return getJSON('servicio', { codigo: codigo, app: 'calidad' });
     },
     propiedades: function () {
-      if (C.DEMO) return Promise.resolve(demoDatos().propiedades.map(function (p) { return { id: p }; }));
+      if (C.DEMO) return Promise.resolve([
+        ['Aman - Villa Ak’Xaman (8C)', 'L', 'Casa / Villa'], ['Central Park Lagunas A115', 'S', 'Departamento'], ['Edena 75', 'M', 'Casa / Villa'],
+        ['Kaoba 202 - Bahía Tankah', 'L', 'Departamento'], ['Kaoba 503 - Bahía Tankah', 'S', 'Departamento'], ['Kune - Unidad 211', 'L', 'Departamento'],
+        ['Luum Zama - 777 - PH 12', 'L', 'Departamento'], ['Mistiq Gardens - 023', 'S', 'Departamento'], ['Paramar Black - 12', 'M', 'Departamento'],
+        ['Rosa Blanca - 03', 'S', 'Departamento'], ['Shambala', 'XL', 'Casa / Villa'], ['Viva Residence - Unidad 103', 'M', 'Departamento'],
+        ['Wayak - Master Garden', 'S', 'Departamento'], ['Wayak - Villa Sa’am (2)', 'L', 'Casa / Villa'], ['Xalet PH B-401', 'S', 'Departamento']
+      ].map(function (p) { return { id: p[0], tamano: p[1], tipo: p[2] }; }));
       return getJSON('propiedades-activas').then(function (r) { return r.propiedades || r; });
     },
+    // ---------- Crear servicio (solo coordinación) ----------
+    // datos: {propiedad, tipo, fechaISO, inicio, fin, equipo, llegada, cobro, nota}
+    crearServicio: function (datos) {
+      if (C.DEMO) return Store.get('demoNuevos').then(function (l) {
+        l = l || []; var n = 981 + l.length, codigo = 'QUALI-' + String(n).padStart(7, '0');
+        l.push(Object.assign({ codigo: codigo, estado: 'PROGRAMADO', cambio: datos.fechaISO <= hoyISO(1) ? 'Nuevo' : '', quienTrabajo: [], espacios: demoDatos().servicios[0].espacios, tipoProp: datos.tipoProp, tamano: datos.tamano, origen: 'Coordinación (app)' }, datos));
+        return Store.set('demoNuevos', l).then(function () { return { ok: true, codigo: codigo }; });
+      });
+      return post('crear-servicio', datos);
+    },
+    // Avisa si ya hay un servicio igual (misma propiedad, fecha y tipo) antes de crearlo.
+    buscarDuplicado: function (propiedad, fechaISO, tipo) {
+      return API.plan(fechaISO, fechaISO).then(function (r) {
+        return (r.servicios || []).find(function (x) { return x.propiedad === propiedad && x.tipo === tipo && x.estado !== 'CANCELADO'; }) || null;
+      }).catch(function () { return null; });
+    },
+
     // ---------- Edición de servicios (solo coordinación) ----------
     // cambios: {fechaISO, inicio, fin, equipo, nota} o {accion:'cancelar', motivo}
     editarServicio: function (codigo, cambios) {
@@ -273,6 +297,7 @@
 
     // ---------- Tarifas: el equipo propone, coordinación aprueba un acuerdo por un año ----------
     // estado: borrador | enviada | cambios | vigente
+    duraciones: function () { return DURACIONES; },
     tarifas: function () {
       if (C.DEMO) return Store.get('demoTarifas').then(function (d) {
         d = d || {}; var u = (sesion && sesion.usuario) || {};

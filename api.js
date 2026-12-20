@@ -40,7 +40,10 @@
     (archivos || []).forEach(function (a) { fd.append(a.campo, a.blob, a.nombre || (a.campo + '.jpg')); });
     return fetch(url(path), conTiempo({ method: 'POST', headers: headers(), body: fd })).then(function (r) {
       if (r.status === 401) { var e = new Error('sesion'); e.sesion = true; throw e; }
-      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (!r.ok) {
+        var e = new Error('HTTP ' + r.status); e.status = r.status;
+        return r.json().then(function (j) { e.detalle = j && (j.error || j.mensaje || j.message); throw e; }, function () { throw e; });
+      }
       return r.json().catch(function () { return { ok: true }; });
     });
   }

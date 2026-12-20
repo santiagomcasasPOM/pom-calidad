@@ -618,6 +618,15 @@
   ACT.indPer = function (d) { ir('#/indicadores' + (d.v === 'mes' ? '?p=mes' : '')); };
 
   // Un aviso secundario nunca frena la pantalla: si tarda, se muestra sin él.
+  // Explica por qué no se pudo guardar, según lo que respondió el servidor.
+  function motivoError(e) {
+    if (!e || !e.status) return 'No hay conexión con el servidor. Revisa la señal e intenta de nuevo.';
+    if (e.status === 404) return 'Esta función todavía no está activa en el servidor (falta instalarla en n8n). Avísale a Alfonso.';
+    if (e.status === 403) return 'Tu usuario no tiene permiso para hacer esto.';
+    if (e.status === 409) return 'El servicio ya no se puede cambiar: está en curso, terminado o cancelado.';
+    if (e.status === 400) return e.detalle ? 'Revisa los datos: ' + e.detalle : 'Revisa los datos e intenta de nuevo.';
+    return 'El servidor respondió con un error (' + e.status + '). Intenta de nuevo en unos minutos.';
+  }
   function conTope(p, ms) { return Promise.race([p, new Promise(function (res) { setTimeout(function () { res(''); }, ms); })]).catch(function () { return ''; }); }
 
   // ---------- Refresh por aprobar (solo coordinación) ----------
@@ -745,7 +754,7 @@
         N = null; toast('Servicio creado' + (r && r.codigo ? ': ' + r.codigo : '') + '.');
         ir(r && r.codigo ? '#/s/' + r.codigo : '#/hoy');
       });
-    }).catch(function (e) { listo(); if (e && e.sesion) return salir(); err.textContent = 'No se pudo crear. Revisa la señal e intenta de nuevo.'; });
+    }).catch(function (e) { listo(); if (e && e.sesion) return salir(); err.textContent = motivoError(e); });
   };
 
   // ---------- Editar servicio (solo coordinación) ----------
@@ -779,6 +788,7 @@
     err.textContent = '';
     if (!f || f < hoy()) { err.textContent = 'Elige una fecha de hoy en adelante.'; return; }
     if (aMin(i) == null || aMin(fi) == null || aMin(fi) <= aMin(i)) { err.textContent = 'La hora de fin tiene que ser después de la de inicio.'; return; }
+    if (aMin(fi) > 21 * 60 && !E.tardeOk) { E.tardeOk = true; err.textContent = 'El fin queda a las ' + fi + ' (de noche). Si es correcto, toca Guardar otra vez; si querías de mañana, corrígelo.'; return; }
     var c = {};
     if (f !== o.fechaISO) c.fechaISO = f;
     if (i !== o.inicio) c.inicio = i;
@@ -789,14 +799,14 @@
     c.cambio = c.fechaISO ? 'Cambió fecha' : (c.inicio || c.fin) ? 'Cambió horario' : c.equipo ? 'Cambió equipo' : 'Cambió nota';
     var listo = ocupado('btnGuardarEd', 'Guardando…');
     API.editarServicio(E.codigo, c).then(function () { delete S.cache[E.codigo]; toast('Cambio guardado. El equipo lo ve en su plan.'); ir('#/s/' + E.codigo); })
-      .catch(function (e) { listo(); if (e && e.sesion) return salir(); err.textContent = 'No se pudo guardar. Revisa la señal e intenta de nuevo.'; });
+      .catch(function (e) { listo(); if (e && e.sesion) return salir(); err.textContent = motivoError(e); });
   };
   ACT.editCancelar = function () {
     var E = S.edit; if (!E) return;
     dialogo({ titulo: 'Cancelar servicio', texto: E.orig.propiedad + ' · ' + fechaCorta(E.orig.fechaISO) + '\nEl equipo lo verá como cancelado. No se borra: queda en el Maestro.', campo: true, placeholder: 'Motivo (obligatorio), ej. el huésped canceló', aceptar: 'Cancelar servicio', cancelar: 'Volver' }).then(function (m) {
       if (!m) return;
       API.editarServicio(E.codigo, { accion: 'cancelar', motivo: m }).then(function () { delete S.cache[E.codigo]; toast('Servicio cancelado.'); ir('#/hoy'); })
-        .catch(function () { toast('No se pudo cancelar. Intenta de nuevo.'); });
+        .catch(function (e) { toast(motivoError(e)); });
     });
   };
 

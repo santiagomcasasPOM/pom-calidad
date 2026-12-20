@@ -524,7 +524,7 @@
           '<div class="row" style="justify-content:flex-start">' + (R.foto ? '<img class="thumb" src="' + objURL(R.foto) + '" alt="">' : '') + '<button class="btn sec2 sm" data-act="rFoto">' + ICON.cam + (R.foto ? 'Repetir foto' : 'Tomar foto') + '</button></div>';
       pinta(top() + avisos() + '<main style="padding-bottom:150px"><div class="head"><span class="lbl">Reporte rápido' + (sv ? ' · ' + esc(sv.codigo) : '') + '</span><h1 class="disp">Mantenimiento y limpieza</h1></div>' +
         '<div class="seg" role="group" aria-label="Tipo de reporte">' + seg + '</div>' +
-        '<label class="f"><span class="lbl">Propiedad</span><select class="fld" id="rProp" data-in="rProp">' + (prop ? '' : '<option value="">Elige la propiedad</option>') + ordenProps(props).map(function (p) { return '<option ' + (p.id === prop ? 'selected' : '') + '>' + esc(p.id) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="f"><span class="lbl">Propiedad</span><select class="fld" id="rProp" data-in="rProp">' + (prop ? '' : '<option value="">Elige la propiedad</option>') + ordenProps(props).map(function (p) { return '<option value="' + esc(p.id) + '" ' + (p.id === prop ? 'selected' : '') + '>' + esc(p.id) + (esActiva(p) ? '' : ' (' + esc(p.estado) + ')') + '</option>'; }).join('') + '</select></label>' +
         cuerpo + '</main><div class="foot" style="bottom:62px"><button class="btn" data-act="rEnviar" data-s="' + esc(q.s || '') + '">' + (t === 'limp' ? 'Solicitar limpieza' : (t === 'falt' ? 'Enviar faltante' : 'Enviar a Mantenimiento')) + '</button></div>' + tabs('rep'));
     }).catch(error);
   }
@@ -684,9 +684,15 @@
   function sinAcentos(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
   function ordenProps(l) { return (l || []).slice().sort(function (a, b) { return sinAcentos(a.id).localeCompare(sinAcentos(b.id), 'es', { numeric: true }); }); }
   function filtraProps(l, q) { q = sinAcentos(q).trim(); return ordenProps(l).filter(function (p) { return !q || q.split(/\s+/).every(function (w) { return sinAcentos(p.id).indexOf(w) >= 0; }); }); }
-  function cuentaProps(n, total) { return n === total ? total + ' propiedades activas' : n + ' de ' + total + ' propiedades'; }
+  // estado: 'Activa' (o vacío), 'Onboarding', 'Propuesta', 'Stand By'. Las de baja no llegan.
+  function esActiva(p) { return !p.estado || /activa/i.test(p.estado); }
+  function cuentaProps(n, total, l) {
+    var act = (l || []).filter(esActiva).length, otras = (l || []).length - act;
+    if (n !== total) return n + ' de ' + total + ' propiedades';
+    return total + ' propiedades' + (otras ? ' · ' + act + ' activas y ' + otras + ' en onboarding, propuesta o stand by' : ' activas');
+  }
   function filasProps(l) {
-    return l.map(function (p) { return '<button class="row" style="background:none;border:0;padding:9px 2px;text-align:left;width:100%" data-act="nProp" data-p="' + esc(p.id) + '"><span style="font-size:15px">' + esc(p.id) + (p.provisional ? ' <span class="muted" style="font-size:12px">· provisional</span>' : '') + '</span><span class="muted" style="font-size:12px">' + esc(p.tamano || '—') + '</span></button>'; }).join('') || '<span class="muted">No hay coincidencias.</span>';
+    return l.map(function (p) { return '<button class="row" style="background:none;border:0;padding:9px 2px;text-align:left;width:100%" data-act="nProp" data-p="' + esc(p.id) + '"><span style="font-size:15px">' + esc(p.id) + (p.provisional ? ' <span class="muted" style="font-size:12px">· provisional</span>' : '') + (esActiva(p) ? '' : ' <span class="tag" style="font-size:11px;padding:1px 6px">' + esc(p.estado) + '</span>') + '</span><span class="muted" style="font-size:12px">' + esc(p.tamano || '—') + '</span></button>'; }).join('') || '<span class="muted">No hay coincidencias.</span>';
   }
   function sumarHoras(h, horas) { var m = aMin(h); if (m == null || !horas) return ''; m = Math.min(m + Math.round(horas * 60), 23 * 60 + 45); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
   function durNueva() { var d = (API.duraciones() || {})[N.tipo], i = TAM_IDX[N.tamano]; return d && i != null ? d[i] : null; }
@@ -706,9 +712,9 @@
     if (!N.eqTocado) N.equipo = equipoPorRegla(N.propiedad, N.tipo);
     var eqs = EQUIPOS.indexOf(N.equipo) < 0 ? EQUIPOS.concat([N.equipo]) : EQUIPOS;
     var propSel = N.propiedad
-      ? '<div class="card" style="gap:4px;border-top:2px solid var(--cenote)"><div class="row"><span class="prop">' + esc(N.propiedad) + '</span><button class="btn sec2" style="min-height:34px;padding:4px 12px;font-size:13px" data-act="nCambiarProp">Cambiar</button></div><span class="muted">Tamaño ' + esc(N.tamano || '—') + ' · ' + esc(N.tipoProp || '—') + '</span></div>'
+      ? '<div class="card" style="gap:4px;border-top:2px solid var(--cenote)"><div class="row"><span class="prop">' + esc(N.propiedad) + '</span><button class="btn sec2" style="min-height:34px;padding:4px 12px;font-size:13px" data-act="nCambiarProp">Cambiar</button></div><span class="muted">Tamaño ' + esc(N.tamano || '—') + ' · ' + esc(N.tipoProp || '—') + (N.estadoProp && !/activa/i.test(N.estadoProp) ? ' · ' + esc(N.estadoProp) : '') + '</span>' + (N.tamano ? '' : '<span class="muted" style="font-size:12px;color:#9a4b33">Sin tamaño en el Maestro de Owners: el fin no se calcula solo, pon el horario a mano.</span>') + '</div>'
       : '<input class="fld" id="nBusca" placeholder="Buscar entre ' + props.length + ' propiedades" data-in="nBusca" value="' + esc(N.busca || '') + '" autocomplete="off">' +
-        '<span class="muted" id="nCuenta" style="font-size:12px">' + cuentaProps(lista.length, props.length) + '</span>' +
+        '<span class="muted" id="nCuenta" style="font-size:12px">' + cuentaProps(lista.length, props.length, props) + '</span>' +
         '<div class="list" id="nLista" style="max-height:340px;overflow-y:auto">' + filasProps(lista) + '</div>';
     pinta(top({ back: '#/hoy', sup: 'Coordinación', titulo: 'Nuevo servicio' }) + avisos() +
       '<main style="padding-bottom:150px"><div class="head"><span class="lbl">Coordinación</span><h1 class="disp">Nuevo servicio</h1></div>' +
@@ -737,7 +743,7 @@
     var l = filtraProps(N.props || [], el.value);
     var box = document.getElementById('nLista'), c = document.getElementById('nCuenta'); if (!box) return;
     box.innerHTML = filasProps(l); box.scrollTop = 0;
-    if (c) c.textContent = cuentaProps(l.length, (N.props || []).length);
+    if (c) c.textContent = cuentaProps(l.length, (N.props || []).length, N.props);
   };
   IN.nCampo = function (d, el) {
     N[d.k] = el.value;
@@ -745,7 +751,7 @@
     if (d.k === 'inicio' && !N.finTocado) { N.fin = sumarHoras(N.inicio, durNueva() || 3); var f = document.getElementById('nFin'); if (f) f.value = N.fin; }
   };
   IN.nEq = function (d, el) { N.equipo = el.value; N.eqTocado = true; };
-  ACT.nProp = function (d) { var p = (N.props || []).find(function (x) { return x.id === d.p; }) || {}; N.propiedad = p.id; N.tamano = p.tamano; N.tipoProp = p.tipo; N.finTocado = false; pintaNuevo(); };
+  ACT.nProp = function (d) { var p = (N.props || []).find(function (x) { return x.id === d.p; }) || {}; N.propiedad = p.id; N.tamano = p.tamano; N.tipoProp = p.tipo; N.estadoProp = p.estado || ''; N.finTocado = false; pintaNuevo(); };
   ACT.nCambiarProp = function () { N.propiedad = null; N.enfocar = true; pintaNuevo(); };
   ACT.nTipo = function (d) {
     N.tipo = d.v; N.finTocado = false;
@@ -956,7 +962,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v14';
+  var VERSION = 'v15';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|login)?(\?.*)?$/;
   function pantallaSegura() {

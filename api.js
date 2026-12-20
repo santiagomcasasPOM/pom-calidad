@@ -244,8 +244,9 @@
         ['Kaoba 202 - Bahía Tankah', 'L', 'Departamento'], ['Kaoba 503 - Bahía Tankah', 'S', 'Departamento'], ['Kune - Unidad 211', 'L', 'Departamento'],
         ['Luum Zama - 777 - PH 12', 'L', 'Departamento'], ['Mistiq Gardens - 023', 'S', 'Departamento'], ['Paramar Black - 12', 'M', 'Departamento'],
         ['Rosa Blanca - 03', 'S', 'Departamento'], ['Shambala', 'XL', 'Casa / Villa'], ['Viva Residence - Unidad 103', 'M', 'Departamento'],
-        ['Wayak - Master Garden', 'S', 'Departamento'], ['Wayak - Villa Sa’am (2)', 'L', 'Casa / Villa'], ['Xalet PH B-401', 'S', 'Departamento']
-      ].map(function (p) { return { id: p[0], tamano: p[1], tipo: p[2] }; }));
+        ['Wayak - Master Garden', 'S', 'Departamento'], ['Wayak - Villa Sa’am (2)', 'L', 'Casa / Villa'], ['Xalet PH B-401', 'S', 'Departamento'],
+        ['Luum Zama - 777 - 03', 'M', 'Departamento', 'Onboarding'], ['Wayak - A1', null, 'Departamento', 'Propuesta'], ['Rosa Blanca - Condominio Areas Comunes', null, 'Áreas comunes', 'Stand By']
+      ].map(function (p) { return { id: p[0], tamano: p[1], tipo: p[2], estado: p[3] || 'Activa' }; }));
       return getJSON('propiedades-activas').then(function (r) { return r.propiedades || r; });
     },
     // ---------- Crear servicio (solo coordinación) ----------

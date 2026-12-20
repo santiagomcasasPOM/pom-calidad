@@ -228,6 +228,13 @@
   function salir() { Store.del('sesion'); API.sesion(null); S.usuario = null; ir('#/login'); }
 
   // ---------- Hoy ----------
+  // "Te quedan 2 de 5": servicios del día que faltan terminar.
+  function quedanHtml(activos) {
+    var total = activos.length, quedan = activos.filter(function (x) { return x.estado !== 'REALIZADO'; }).length;
+    if (!total) return '<b>0</b><span>servicios hoy</span>';
+    if (!quedan) return '<b>✓</b><span>' + total + ' de ' + total + ' terminados</span>';
+    return '<b>' + quedan + ' de ' + total + '</b><span>te ' + (quedan === 1 ? 'queda' : 'quedan') + ' hoy</span>';
+  }
   function vistaHoy() {
     cargando();
     var d = hoy();
@@ -248,7 +255,7 @@
           '<span class="prop">' + esc(sv.propiedad) + '</span><div class="wrap"><span class="tag tipo">' + esc(sv.tipo) + '</span>' + (esCoord() && sv.equipo ? '<span class="tag">' + esc(sv.equipo === 'Kaoba Team' ? 'K Team' : sv.equipo) + '</span>' : '') + etiqueta(sv) + '</div>' + progreso + '</a>';
       }).join('') || '<div class="card"><span class="muted">No tienes servicios hoy.</span></div>';
       pinta(top() + avisos() + '<main><div class="head"><span class="lbl">' + esc(fechaLarga(d)) + ' · ' + esc(nombreEquipo(S.usuario.equipo)) + '</span><h1 class="disp">Hoy</h1></div>' +
-        '<div class="kpis"' + (verPagos() ? '' : ' style="grid-template-columns:1fr 1fr"') + '><div><b>' + activos.length + '</b><span>servicios</span></div><div><b>' + llegan + '</b><span>llegan hoy</span></div>' + (verPagos() ? '<div><b>' + cobro + '</b><span>' + (esCoord() ? 'costo externo hoy' : 'a cobrar hoy') + '</span></div>' : '') + '</div>' +
+        '<div class="kpis"' + (verPagos() ? '' : ' style="grid-template-columns:1fr 1fr"') + '><div>' + quedanHtml(activos) + '</div><div><b>' + llegan + '</b><span>llegan hoy</span></div>' + (verPagos() ? '<div><b>' + cobro + '</b><span>' + (esCoord() ? 'costo externo hoy' : 'a cobrar hoy') + '</span></div>' : '') + '</div>' +
         (esCoord() ? '<button class="btn" data-act="nuevoServicio" style="margin-bottom:4px">+ Nuevo servicio</button>' : '') + aviso + lista + '</main>' + tabs('hoy'));
     }).catch(error);
   }
@@ -965,7 +972,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v16';
+  var VERSION = 'v17';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|login)?(\?.*)?$/;
   function pantallaSegura() {

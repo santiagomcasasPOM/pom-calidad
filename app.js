@@ -278,8 +278,9 @@
     Promise.all([API.servicio(codigo).then(function (x) { return marcarTerminados([x]).then(function (l) { return l[0]; }); }), borrador(codigo)]).then(function (r) {
       var sv = r[0], b = r[1]; S.cache[codigo] = sv;
       if (sv.cambio && !sv.visto) { API.evento(codigo, 'visto'); sv.visto = true; }
-      var quien = b.quien || sv.quienTrabajo || [];
-      var miembros = (S.usuario.miembros || []).concat(quien.filter(function (q) { return (S.usuario.miembros || []).indexOf(q) < 0; }));
+      var quien = sinCoord(b.quien || sv.quienTrabajo || []);
+      var base = sinCoord(esCoord() ? (sv.miembrosEquipo || MIEMBROS_EQUIPO[sv.equipo] || []) : (S.usuario.miembros || []));
+      var miembros = base.concat(quien.filter(function (q) { return base.indexOf(q) < 0; }));
       var cks = cksDe(sv), listos = contarListos(sv, b);
       var accion;
       if (sv.estado === 'CANCELADO') accion = '<button class="btn" disabled>Servicio cancelado</button>';
@@ -308,17 +309,22 @@
       return guardar(d.c, b);
     }).then(function () { API.evento(d.c, 'iniciar'); ir('#/c/' + d.c + '/0'); });
   };
+  // "¿Quién trabajó?" es solo para el equipo que hizo la limpieza: nunca coordinación.
+  var MIEMBROS_EQUIPO = { 'Limpi-Ar': ['Lucero', 'Gisella', 'Sofía'], 'Kaoba Team': ['Guadalupe', 'Jesica'] };
+  function esNombreCoord(n) { return /^\s*(alfonso|santiago|serena)\b/i.test(n || '') || /sof[ií]a\s+alcaraz/i.test(n || '') || /pom-rentals\.com/i.test(n || ''); }
+  function sinCoord(l) { return (l || []).filter(function (n) { return n && !esNombreCoord(n); }); }
   ACT.quien = function (d) {
     borrador(d.c).then(function (b) {
-      var sv = S.cache[d.c] || {}, q = (b.quien || sv.quienTrabajo || []).slice(), i = q.indexOf(d.n);
+      var sv = S.cache[d.c] || {}, q = sinCoord(b.quien || sv.quienTrabajo || []), i = q.indexOf(d.n);
       if (i >= 0) q.splice(i, 1); else q.push(d.n);
       b.quien = q; return guardar(d.c, b).then(function () { API.quienTrabajo(d.c, q); render(); });
     });
   };
   ACT.quienOtro = function (d) {
     dialogo({ titulo: '¿Quién más trabajó?', campo: true, placeholder: 'Nombre', aceptar: 'Agregar' }).then(function (n) { if (!n) return;
+    if (esNombreCoord(n)) return toast('Coordinación no se anota en ¿Quién trabajó?: solo quien hizo la limpieza.');
     borrador(d.c).then(function (b) {
-      var sv = S.cache[d.c] || {}, q = (b.quien || sv.quienTrabajo || []).slice(); if (q.indexOf(n) < 0) q.push(n);
+      var sv = S.cache[d.c] || {}, q = sinCoord(b.quien || sv.quienTrabajo || []); if (q.indexOf(n) < 0) q.push(n);
       b.quien = q; return guardar(d.c, b).then(function () { API.quienTrabajo(d.c, q); render(); });
     }); });
   };
@@ -447,7 +453,7 @@
       cks.forEach(function (ck) { var e = b.espacios[ck.id] || { puntos: {} }; totalP += ck.puntos.length; ck.puntos.forEach(function (p) { if ((e.puntos[p.id] || {}).estado === 'ok') okP++; }); crit += iaCriticos(e).length; });
       var maxOk = Checklists.MAXIMAS.every(function (_, i) { return b.maximas[i]; });
       var huesped = Checklists.conHuespedSaliente(sv.tipo);
-      var quien = b.quien || sv.quienTrabajo || [];
+      var quien = sinCoord(b.quien || sv.quienTrabajo || []);
       var faltan = [];
       if (listos < cks.length) faltan.push((cks.length - listos) + ' espacio' + (cks.length - listos > 1 ? 's' : '') + ' sin terminar');
       if (!maxOk) faltan.push('confirmar las máximas');
@@ -484,7 +490,7 @@
       var bloq = resultados.some(function (x) { return x.findings.some(function (f) { return f.severity === 'CRITICAL'; }) && !x.justificacion; });
       return API.cierre({
         codigo_servicio: d.c, property_id: sv.propiedad, tipo_servicio: sv.tipo, equipo: S.usuario.equipo,
-        quien_trabajo: b.quien || sv.quienTrabajo || [], hora_inicio: b.iniciado, hora_fin: new Date().toISOString(),
+        quien_trabajo: sinCoord(b.quien || sv.quienTrabajo || []), hora_inicio: b.iniciado, hora_fin: new Date().toISOString(),
         checklist: checklist, resultados_ia: resultados, maximas_confirmadas: true, bloqueante: bloq,
         huesped: b.huesped.map(function (h, i) { return { descripcion: h.texto, foto_campo: 'huesped_' + i + '_foto' }; }), folio_reserva: sv.folioReserva || '',
         usuario_email: S.usuario.email, usuario_nombre: S.usuario.nombre

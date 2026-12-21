@@ -266,26 +266,48 @@
   }
 
   // ---------- Semana ----------
+  // Mi semana: 7 días por defecto; con "Ver 7 días más" se amplía a 14. La elección queda recordada en el teléfono.
+  function diasVista() { try { return localStorage.getItem('pom.semana14') === '1' ? 14 : 7; } catch (x) { return 7; } }
   function vistaSemana(q) {
     cargando();
-    var ini = hoy(), fin = sumar(ini, 6), sel = q.d || null;
+    var n14 = diasVista(), ini = hoy(), fin = sumar(ini, n14 - 1), sel = q.d || null, corte = sumar(ini, 7);
     API.plan(ini, fin).then(function (r) {
       var porDia = {};
       r.servicios.forEach(function (x) { (porDia[x.fechaISO] = porDia[x.fechaISO] || []).push(x); });
-      var dias = [];
-      for (var i = 0; i < 7; i++) {
-        var f = sumar(ini, i), dd = deISO(f), n = (porDia[f] || []).filter(function (x) { return x.estado !== 'CANCELADO'; }).length;
-        dias.push('<button data-act="dia" data-d="' + f + '" class="' + (sel === f ? 'on' : '') + '"><small>' + DIAS[dd.getDay()] + '</small><b>' + dd.getDate() + '</b><i>' + (n || '') + '</i></button>');
+      function tira(desde) {
+        var h = '';
+        for (var i = 0; i < 7; i++) {
+          var f = sumar(desde, i), dd = deISO(f), n = (porDia[f] || []).filter(function (x) { return x.estado !== 'CANCELADO'; }).length;
+          h += '<button data-act="dia" data-d="' + f + '" class="' + (sel === f ? 'on' : '') + '"><small>' + DIAS[dd.getDay()] + '</small><b>' + dd.getDate() + '</b><i>' + (n || '') + '</i></button>';
+        }
+        return '<div class="days">' + h + '</div>';
       }
+      var tiras = tira(ini);
+      if (n14 === 14) tiras += '<span class="lbl" style="display:block;margin:14px 0 6px">Semana siguiente</span>' + tira(corte);
       var fechas = Object.keys(porDia).sort().filter(function (f) { return !sel || f === sel; });
+      var separado = false;
       var grupos = fechas.map(function (f) {
-        return '<section class="sec"><span class="lbl">' + esc(fechaLarga(f)) + '</span>' + porDia[f].sort(function (a, b) { return a.inicio < b.inicio ? -1 : 1; }).map(function (sv) {
+        var sep = '';
+        if (n14 === 14 && !sel && f >= corte && !separado) {
+          separado = true;
+          sep = '<div class="sec" style="border-top:1px solid var(--piedra);padding-top:14px"><span class="lbl">Semana siguiente</span><span class="muted" style="display:block;font-size:13px">Lo que sigue puede cambiar con nuevas reservas.</span></div>';
+        }
+        return sep + '<section class="sec"><span class="lbl">' + esc(fechaLarga(f)) + '</span>' + porDia[f].sort(function (a, b) { return a.inicio < b.inicio ? -1 : 1; }).map(function (sv) {
           return '<a class="card" href="#/s/' + esc(sv.codigo) + '" style="display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px"><span class="muted">' + esc(sv.inicio) + '</span><div style="display:flex;flex-direction:column;gap:4px;min-width:0"><span style="font-size:15px;font-weight:500">' + esc(sv.propiedad) + '</span><div class="wrap"><span style="font-size:12px;color:var(--cenote-osc)">' + esc(sv.tipo) + '</span>' + etiqueta(sv) + '</div></div></a>';
         }).join('') + '</section>';
       }).join('') || '<div class="card"><span class="muted">Sin servicios en estos días.</span></div>';
-      pinta(top() + avisos() + '<main><div class="head"><span class="lbl">Próximos 7 días · ' + esc(S.usuario.equipo) + '</span><h1 class="disp">Mi semana</h1></div><div class="days">' + dias.join('') + '</div>' + grupos + '</main>' + tabs('sem'));
+      if (n14 === 14 && !sel && !separado) grupos += '<div class="sec" style="border-top:1px solid var(--piedra);padding-top:14px"><span class="lbl">Semana siguiente</span><span class="muted" style="display:block;font-size:14px">Todavía no hay servicios programados. Se irán sumando con las nuevas reservas.</span></div>';
+      var ampliar = n14 === 14
+        ? '<button class="btn sec2" data-act="semanaDias" data-v="7" style="margin-top:18px">Volver a 7 días</button>'
+        : '<button class="btn sec2" data-act="semanaDias" data-v="14" style="margin-top:18px">Ver 7 días más →</button>';
+      pinta(top() + avisos() + '<main><div class="head"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="lbl">Próximos ' + n14 + ' días · ' + esc(S.usuario.equipo) + '</span><button data-act="semanaDias" data-v="' + (n14 === 14 ? '7' : '14') + '" style="background:none;border:0;padding:6px 0;color:var(--cenote-osc);font-size:13px;text-decoration:underline">' + (n14 === 14 ? 'Ver 7 días' : 'Ver 14 días') + '</button></div><h1 class="disp">' + (n14 === 14 ? 'Mis 2 semanas' : 'Mi semana') + '</h1></div>' + tiras + grupos + ampliar + '</main>' + tabs('sem'));
     }).catch(error);
   }
+  ACT.semanaDias = function (d) {
+    try { if (d.v === '14') localStorage.setItem('pom.semana14', '1'); else localStorage.removeItem('pom.semana14'); } catch (x) {}
+    if (d.v === '7') { var q = parseQ(); if (q.d && q.d >= sumar(hoy(), 7)) return ir('#/semana'); }
+    render(); window.scrollTo(0, 0);
+  };
   ACT.dia = function (d) { var q = parseQ(); ir(q.d === d.d ? '#/semana' : '#/semana?d=' + d.d); };
 
   // ---------- Tarjeta de servicio ----------
@@ -984,7 +1006,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v20';
+  var VERSION = 'v21';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|login)?(\?.*)?$/;
   function pantallaSegura() {

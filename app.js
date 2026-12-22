@@ -146,12 +146,23 @@
     return '<nav class="tabs" style="grid-template-columns:repeat(' + t.length + ',1fr)">' + t.map(function (x) { return '<a href="' + x[0] + '" class="' + (on === x[1] ? 'on' : '') + '">' + ICON[x[1]] + '<span>' + x[2] + '</span></a>'; }).join('') + '</nav>';
   }
   // n8n puede mandar la llegada como hora ("15:00") o solo como sí/no (true, "Si"). Nunca se muestra "true".
-  function horaLlegada(v) { var m = /^(\d{1,2}):(\d{2})/.exec(typeof v === 'string' ? v.trim() : ''); return m ? m[1].padStart(2, '0') + ':' + m[2] : ''; }
+  // La hora puede venir sola ("15:00") o dentro de una fecha con hora ("2026-12-22T15:00").
+  function horaLlegada(v) { var m = /(?:^|[T\s])(\d{1,2}):(\d{2})/.exec(typeof v === 'string' ? v.trim() : ''); return m ? m[1].padStart(2, '0') + ':' + m[2] : ''; }
+  function soloFecha(v) { var m = /^(\d{4}-\d{2}-\d{2})/.exec(typeof v === 'string' ? v.trim() : ''); return m ? m[1] : ''; }
+  // Fecha de la llegada: la que manda n8n (llegadaFecha), la de una fecha con hora, el día relativo (hoy / mañana) o la del servicio.
+  function fechaLlegada(sv) { return soloFecha(sv.llegadaFecha) || soloFecha(sv.llegada) || (sv.llegadaDia === 'hoy' ? hoy() : sv.llegadaDia === 'mañana' ? sumar(hoy(), 1) : '') || sv.fechaISO || ''; }
+  function fechaSalida(sv) { return soloFecha(sv.salidaFecha) || soloFecha(sv.salida) || sv.fechaISO || ''; }
+  // Salida de arrendatarios: solo en servicios con Check-out y cuando hay hora.
+  function tieneSalida(sv) { return !!sv && /Check-out/i.test(sv.tipo || '') && !!horaLlegada(sv.salida); }
   function tieneLlegada(sv) { var v = sv && sv.llegada; return v === true || /^(true|s[ií])$/i.test(String(v == null ? '' : v).trim()) || !!horaLlegada(v); }
   function diaLlegada(sv) { return sv.llegadaDia || (sv.fechaISO === hoy() ? 'hoy' : ''); }
-  function textoLlegada(sv) { var d = diaLlegada(sv), h = horaLlegada(sv.llegada); return 'Llegada' + (d ? ' ' + d : '') + (h ? ' ' + h : ''); }
+  // «hoy 22 dic», «mañana 23 dic» o «mié 23 dic».
+  function fechaRel(f) { var d = deISO(f), c = d.getDate() + ' ' + MESES[d.getMonth()]; return f === hoy() ? 'hoy ' + c : f === sumar(hoy(), 1) ? 'mañana ' + c : fechaCorta(f); }
+  function textoLlegada(sv) { var f = fechaLlegada(sv), h = horaLlegada(sv.llegada); return 'Llegada' + (f ? ' ' + fechaRel(f) : '') + (h ? ' · ' + h : ''); }
+  function textoSalida(sv) { var f = fechaSalida(sv); return 'Salida arrendatarios' + (f ? ' ' + fechaRel(f) : '') + ' · ' + horaLlegada(sv.salida); }
   function etiqueta(sv) {
     var h = '';
+    if (tieneSalida(sv)) h += '<span class="tag salida">' + esc(textoSalida(sv)) + '</span>';
     if (tieneLlegada(sv)) h += '<span class="tag llegada">' + esc(textoLlegada(sv)) + '</span>';
     if (sv.cambio) h += '<span class="tag ' + (sv.cambio === 'Nuevo' ? 'nuevo' : (sv.cambio === 'Cancelado' ? 'cancel' : 'cambio')) + '">' + esc(sv.cambio) + (sv.visto ? '' : ' · sin ver') + '</span>';
     return h;
@@ -1209,6 +1220,8 @@
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label class="f"><span class="lbl">Inicio</span><input class="fld" id="nIni" type="time" step="900" value="' + esc(N.inicio) + '" data-in="nCampo" data-k="inicio"></label>' +
         '<label class="f"><span class="lbl">Fin</span><input class="fld" id="nFin" type="time" step="900" value="' + esc(N.fin || '') + '" data-in="nCampo" data-k="fin"></label></div>' +
         '<span class="muted" style="font-size:13px">' + (dur ? 'Duración estándar de ' + esc(N.tipo) + ' en tamaño ' + esc(N.tamano) + ': ' + String(dur).replace('.', ',') + ' h. El fin se calcula solo; puedes cambiarlo.' : (N.tipo === 'Especial' ? 'Especial: pon el horario que acordaste con el tercerizado.' : 'Elige la propiedad para calcular la duración.')) + '</span>' +
+        (/Check-out/.test(N.tipo) ? '<label class="f"><span class="lbl">Salida de arrendatarios (opcional)</span><input class="fld" id="nSal" type="time" step="900" value="' + esc(N.salida || '') + '" data-in="nCampo" data-k="salida"></label>' : '') +
+        (/Check-in/.test(N.tipo) ? '<label class="f"><span class="lbl">Fecha de llegada del huésped (opcional, si es otro día)</span><input class="fld" id="nLlegF" type="date" min="' + hoy() + '" value="' + esc(N.llegadaFecha || '') + '" data-in="nCampo" data-k="llegadaFecha"></label>' : '') +
         (/Check-in/.test(N.tipo) ? '<label class="f"><span class="lbl">Llegada del huésped (opcional)</span><input class="fld" id="nLleg" type="time" step="900" value="' + esc(N.llegada || '') + '" data-in="nCampo" data-k="llegada"></label>' : '') +
       '</section>' +
       '<section class="sec"><span class="lbl">4 · Equipo y cobro</span>' +
@@ -1249,7 +1262,7 @@
     if (!N.propiedad) { err.textContent = 'Elige la propiedad.'; return; }
     if (!N.fechaISO || N.fechaISO < hoy()) { err.textContent = 'Elige una fecha de hoy en adelante.'; return; }
     if (aMin(N.inicio) == null || aMin(N.fin) == null || aMin(N.fin) <= aMin(N.inicio)) { err.textContent = 'La hora de fin tiene que ser después de la de inicio.'; return; }
-    var datos = { propiedad: N.propiedad, tipo: N.tipo, fechaISO: N.fechaISO, inicio: N.inicio, fin: N.fin, equipo: N.equipo, llegada: N.llegada || '', cobro: N.cobro, nota: (N.nota || '').trim(), tamano: N.tamano || '', tipoProp: N.tipoProp || '' };
+    var datos = { propiedad: N.propiedad, tipo: N.tipo, fechaISO: N.fechaISO, inicio: N.inicio, fin: N.fin, equipo: N.equipo, llegada: N.llegada || '', llegadaFecha: N.llegadaFecha || '', salida: /Check-out/.test(N.tipo) ? (N.salida || '') : '', cobro: N.cobro, nota: (N.nota || '').trim(), tamano: N.tamano || '', tipoProp: N.tipoProp || '' };
     if (N.equipo === OTRO) {
       var pv = provDatos(provEstado('n'));
       if (typeof pv === 'string') { err.textContent = pv; return; }
@@ -1576,7 +1589,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v36';
+  var VERSION = 'v37';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {

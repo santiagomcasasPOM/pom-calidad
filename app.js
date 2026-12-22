@@ -654,6 +654,7 @@
         if (c.propiedadesBajas && c.propiedadesBajas.length) h += '<section class="sec"><span class="lbl">Propiedades con puntaje más bajo</span><div class="list">' + c.propiedadesBajas.map(function (x) { return '<div class="row"><span style="font-size:14px">' + esc(x.propiedad) + '</span><span class="muted">' + pts(x.puntaje) + '</span></div>'; }).join('') + '</div></section>';
         h += '<section class="sec"><span class="lbl">Para atender</span><div class="list">' +
           '<a class="row" href="#/tarifas" style="text-decoration:none;color:var(--tinta)"><span style="font-size:14px">Tarifas de equipos</span><span class="muted">Ver →</span></a>' +
+          '<a class="row" href="#/premios" style="text-decoration:none;color:var(--tinta)"><span style="font-size:14px">Premios y objetivos · vista previa</span><span class="muted">Ver →</span></a>' +
           '<div class="row"><span style="font-size:14px">Excepciones abiertas</span><span class="muted">' + num(c.excepcionesAbiertas) + '</span></div>' +
           '<div class="row"><span style="font-size:14px">Tiempo real vs. estándar</span><span class="muted">' + (typeof c.tiempoVsEstandar === 'number' ? (c.tiempoVsEstandar > 0 ? '+' : '') + Math.round(c.tiempoVsEstandar) + '%' : '—') + '</span></div>' +
           '<div class="row"><span style="font-size:14px">Costo de limpieza externa</span><span class="muted">' + (typeof c.costoExterno === 'number' ? '$' + c.costoExterno.toLocaleString('es-MX') + ' MXN' : 'Tarifas pendientes') + '</span></div></div></section>';
@@ -689,6 +690,90 @@
       return n ? '<a class="card" href="#/aprobar" style="border-top:2px solid var(--laton)"><span style="font-size:15px">' + n + ' Refresh por aprobar</span><span class="muted">El equipo no los ve hasta que los apruebes →</span></a>' : '';
     }).catch(function () { return ''; });
   }
+  // ---------- Premios y objetivos (VISTA PREVIA: solo coordinación, datos de ejemplo) ----------
+  // Todavía no se muestra al equipo. Cuando se active: solo equipos con Ver pagos = Sí (nunca Sofía Valverdi).
+  var PREMIOS_EJEMPLO = {
+    'Limpi-Ar': {
+      embudo: [18, 9, 5, 3],
+      tickets: [
+        ['Luum Zama - 777 - PH 12', 'Grillo de cocina roto', 1],
+        ['Wayak - B1', 'Fuga en baño principal', 2],
+        ['Paramar Black - 12', 'Techo manchado en baño 2', 3],
+        ['Edena 75', 'Foco de terraza fundido', 4]
+      ],
+      hoyServ: 2, mejorDia: 4, mejorDiaFecha: 'jue 17', racha: 1, semana: 14, inventarios: 2, propiedades: 30,
+      extras: { danos: 1, sinCorrecciones: true, cien: 3 }
+    },
+    'Kaoba Team': {
+      embudo: [7, 4, 2, 1],
+      tickets: [
+        ['Kaoba 202 - Bahía Tankah', 'Termitas en lámpara de recámara', 3],
+        ['Kaoba 503 - Bahía Tankah', 'Parrilla eléctrica sin funcionar', 2],
+        ['Kaoba 203 - Bahía Tankah', 'Secadora con ruido', 4]
+      ],
+      hoyServ: 1, mejorDia: 3, mejorDiaFecha: 'mar 15', racha: 0, semana: 8, inventarios: 0, propiedades: 4,
+      extras: { danos: 0, sinCorrecciones: false, cien: 1 }
+    }
+  };
+  // Montos propuestos (a definir por Dirección). Todo se paga al equipo completo, nunca por persona.
+  var PREMIOS_REGLAS = { hallazgo: 20, diaFuerte: { min: 5, monto: 150 }, racha: { dias: 3, min: 5, monto: 500 }, semana: { min: 20, monto: 400 }, inventario: 300, danoCobrado: 100, mesSinCorrecciones: 300, cien: { veces: 5, monto: 100 }, tope: 3000 };
+  var PREMIOS_EQUIPO = 'Limpi-Ar';
+  function vistaPremios() {
+    if (!esCoord()) return ir('#/hoy');
+    var R = PREMIOS_REGLAS, d = PREMIOS_EJEMPLO[PREMIOS_EQUIPO], $ = function (n) { return '$' + Number(n).toLocaleString('es-MX'); };
+    var etapas = ['Reportados', 'En aprobación', 'Aprobados y en programación', 'Ejecutados · premio acreditado'];
+    var notas = ['Todo lo que cargaron este mes', 'Revisión de POM o del propietario', 'Mantenimiento ya los agendó', 'Se suman a la liquidación del viernes'];
+    var max = d.embudo[0] || 1;
+    var ganadoHallazgos = d.embudo[3] * R.hallazgo;
+    var enCamino = (d.embudo[1] + d.embudo[2]) * R.hallazgo;
+    var bonoDia = d.mejorDia >= R.diaFuerte.min ? R.diaFuerte.monto : 0;
+    var bonoSemana = d.semana >= R.semana.min ? R.semana.monto : 0;
+    var bonoInv = d.inventarios * R.inventario;
+    var bonoExtras = d.extras.danos * R.danoCobrado;
+    var ganado = ganadoHallazgos + bonoDia + bonoSemana + bonoInv + bonoExtras;
+    function barra(v, t) { var p = Math.max(0, Math.min(100, Math.round(v / t * 100))); return '<div style="height:6px;background:var(--caliza);border-radius:3px;overflow:hidden"><div style="height:100%;width:' + p + '%;background:var(--cenote)"></div></div>'; }
+    function objetivo(titulo, regla, monto, progreso, logrado) {
+      return '<div class="card" style="' + (logrado ? 'border-top:2px solid var(--laton)' : '') + '"><div class="row"><span style="font-size:15px;font-weight:500">' + titulo + '</span><span style="font-size:15px;color:var(--cenote-osc);font-variant-numeric:tabular-nums">+' + $(monto) + '</span></div><span class="muted" style="font-size:13px">' + regla + '</span>' + progreso + (logrado ? '<span class="tag nuevo" style="align-self:flex-start">Logrado</span>' : '') + '</div>';
+    }
+    var selector = '<div class="chips">' + Object.keys(PREMIOS_EJEMPLO).map(function (e) { return '<button class="chip ' + (e === PREMIOS_EQUIPO ? '' : 'off') + '" data-act="premiosEquipo" data-v="' + esc(e) + '">' + esc(e === 'Kaoba Team' ? 'K Team' : e) + '</button>'; }).join('') + '</div>';
+    var embudo = d.embudo.map(function (n, i) {
+      return '<div style="display:flex;flex-direction:column;gap:4px"><div class="row"><span style="font-size:14px">' + (i + 1) + '. ' + etapas[i] + '</span><b style="font-size:17px;font-weight:400;font-variant-numeric:tabular-nums">' + n + '</b></div>' +
+        '<div style="height:10px;background:var(--caliza)"><div style="height:100%;width:' + Math.max(6, Math.round(n / max * 100)) + '%;background:' + (i === 3 ? 'var(--laton)' : 'var(--cenote)') + ';opacity:' + (1 - i * 0.12) + '"></div></div>' +
+        '<span class="muted" style="font-size:12px">' + notas[i] + (i === 3 ? ' · ' + $(ganadoHallazgos) : '') + '</span></div>';
+    }).join('');
+    var tickets = d.tickets.map(function (t) {
+      var c = ['', 'nuevo', 'llegada', 'cambio', 'tipo'][t[2]];
+      return '<div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:14px">' + esc(t[1]) + '</span><div class="row"><span class="muted" style="font-size:12px">' + esc(t[0]) + '</span><span class="tag ' + c + '">' + ['', 'Reportado', 'En aprobación', 'En programación', 'Ejecutado · +' + $(R.hallazgo)][t[2]] + '</span></div></div>';
+    }).join('');
+    var dots = ''; for (var i = 0; i < R.racha.dias; i++) dots += '<span style="width:22px;height:22px;border-radius:999px;border:1px solid var(--cenote);background:' + (i < d.racha ? 'var(--cenote)' : 'none') + '"></span>';
+    pinta(top({ back: '#/indicadores', sup: 'Vista previa', titulo: 'Premios y objetivos' }) +
+      '<div class="banner demo">Vista previa solo para coordinación, con datos de ejemplo. El equipo todavía no la ve.</div>' +
+      '<main style="padding-bottom:110px"><div class="head"><span class="lbl">Diciembre 2026 · ver como</span>' + selector + '</div>' +
+      '<div class="kpis" style="grid-template-columns:1fr 1fr"><div><b>' + $(ganado) + '</b><span>Ganado este mes</span></div><div><b>' + $(enCamino) + '</b><span>En camino (hallazgos en proceso)</span></div></div>' +
+      '<section class="sec"><span class="lbl">Ojos de la propiedad · hallazgos de mantenimiento</span><div class="card" style="gap:14px">' + embudo +
+        '<span class="muted" style="font-size:13px;border-top:1px solid var(--piedra);padding-top:10px">' + $(R.hallazgo) + ' por cada hallazgo con foto que Mantenimiento termina ejecutando. Los duplicados no cuentan.</span></div>' +
+        '<div class="list">' + tickets + '</div></section>' +
+      '<section class="sec"><span class="lbl">Aceleradores de productividad</span>' +
+        objetivo('Día fuerte', R.diaFuerte.min + ' o más servicios terminados en un mismo día', R.diaFuerte.monto,
+          '<div class="row"><span class="muted" style="font-size:13px">Hoy: ' + d.hoyServ + ' de ' + R.diaFuerte.min + '</span><span class="muted" style="font-size:13px">Mejor día del mes: ' + d.mejorDia + ' (' + d.mejorDiaFecha + ')</span></div>' + barra(d.hoyServ, R.diaFuerte.min), d.mejorDia >= R.diaFuerte.min) +
+        objetivo('Racha de 3 días', R.racha.dias + ' días seguidos con ' + R.racha.min + ' o más servicios cada uno', R.racha.monto,
+          '<div style="display:flex;gap:8px;align-items:center">' + dots + '<span class="muted" style="font-size:13px">' + d.racha + ' de ' + R.racha.dias + ' días</span></div>', d.racha >= R.racha.dias) +
+        objetivo('Semana completa', R.semana.min + ' o más servicios en la semana (viernes a jueves)', R.semana.monto,
+          '<span class="muted" style="font-size:13px">' + d.semana + ' de ' + R.semana.min + ' esta semana</span>' + barra(d.semana, R.semana.min), d.semana >= R.semana.min) +
+        '<span class="muted" style="font-size:13px">Solo cuentan los servicios con puntaje 90 o más y sin corrección. La calidad va primero.</span></section>' +
+      '<section class="sec"><span class="lbl">Inventarios</span>' +
+        objetivo('Inventario completo de una propiedad', 'Con fotos de cada espacio y cantidades de blancos, vajilla y equipamiento', R.inventario,
+          '<div class="row"><span style="font-size:14px">Inventarios hechos</span><b style="font-size:17px;font-weight:400">' + d.inventarios + ' de ' + d.propiedades + '</b></div>' + barra(d.inventarios, d.propiedades) + '<span class="muted" style="font-size:12px">Próximamente: cargar el inventario desde la app.</span>', false) + '</section>' +
+      '<section class="sec"><span class="lbl">Más premios</span><div class="list">' +
+        '<div class="row"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px">Daño de huésped detectado y cobrado</span><span class="muted" style="font-size:12px">Reportado en el check-out, con fotos, y cobrado al huésped · ' + d.extras.danos + ' este mes</span></div><span style="color:var(--cenote-osc)">+' + $(R.danoCobrado) + '</span></div>' +
+        '<div class="row"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px">Mes sin correcciones</span><span class="muted" style="font-size:12px">Ningún servicio devuelto por limpieza ni queja de huésped · ' + (d.extras.sinCorrecciones ? 'vas bien' : 'hubo 1 corrección') + '</span></div><span style="color:var(--cenote-osc)">+' + $(R.mesSinCorrecciones) + '</span></div>' +
+        '<div class="row"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px">Propiedad impecable</span><span class="muted" style="font-size:12px">' + R.cien.veces + ' cierres seguidos con 100 puntos en una misma propiedad · mejor racha: ' + d.extras.cien + '</span></div><span style="color:var(--cenote-osc)">+' + $(R.cien.monto) + '</span></div>' +
+      '</div></section>' +
+      '<section class="sec"><span class="lbl">Cómo se paga</span><p class="card" style="margin:0;font-size:14px;line-height:20px">Los premios se suman a la liquidación del viernes y se pagan al equipo completo. Un hallazgo se paga cuando la tarea se ejecuta, no cuando se reporta. Tope mensual por equipo: ' + $(R.tope) + '.</p></section>' +
+      '</main>' + tabs('ind'));
+  }
+  ACT.premiosEquipo = function (d) { PREMIOS_EQUIPO = d.v; render(); };
+
   function vistaAprobar() {
     if (!esCoord()) return ir('#/hoy');
     cargando();
@@ -1006,9 +1091,9 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v21';
+  var VERSION = 'v22';
   var versionNueva = null, ultimaCarga = 0;
-  var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|login)?(\?.*)?$/;
+  var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|login)?(\?.*)?$/;
   function pantallaSegura() {
     var h = location.hash || '#/hoy', ae = document.activeElement;
     return SEGURAS.test(h) && !document.querySelector('[role=dialog]') && !(ae && ae.matches && ae.matches('input,textarea,select'));
@@ -1054,6 +1139,7 @@
     else if (p[1] === 'indicadores') vistaIndicadores(q);
     else if (p[1] === 'tarifas') vistaTarifas();
     else if (p[1] === 'aprobar') vistaAprobar();
+    else if (p[1] === 'premios') vistaPremios();
     else vistaHoy();
     return new Promise(function (res) { setTimeout(res, 350); });
   }

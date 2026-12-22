@@ -715,14 +715,16 @@
       extras: { danos: 0, sinCorrecciones: false, cien: 1 }
     }
   };
-  // Montos propuestos (a definir por Dirección). Todo se paga al equipo completo, nunca por persona.
-  var PREMIOS_REGLAS = { hallazgo: 20, diaFuerte: { min: 5, monto: 150 }, racha: { dias: 3, min: 5, monto: 500 }, semana: { min: 20, monto: 400 }, inventario: 300, danoCobrado: 100, mesSinCorrecciones: 300, cien: { veces: 5, monto: 100 }, tope: 3000 };
+  // Montos propuestos. Todo se paga al equipo completo, nunca por persona. Sin tope mensual.
+  // Regla de Dirección: solo se premia trabajo cobrado al propietario o al huésped; nunca sale de costos operativos de POM.
+  // La unidad POM Calidad y Operaciones tiene que ser rentable en su propio P&L.
+  var PREMIOS_REGLAS = { hallazgo: 20, diaFuerte: { min: 5, monto: 150 }, racha: { dias: 3, min: 5, monto: 500 }, semana: { min: 20, monto: 400 }, inventario: 300, danoCobrado: 100, cien: { veces: 5 } };
   var PREMIOS_EQUIPO = 'Limpi-Ar';
   function vistaPremios() {
     if (!esCoord()) return ir('#/hoy');
     var R = PREMIOS_REGLAS, d = PREMIOS_EJEMPLO[PREMIOS_EQUIPO], $ = function (n) { return '$' + Number(n).toLocaleString('es-MX'); };
-    var etapas = ['Reportados', 'En aprobación', 'Aprobados y en programación', 'Ejecutados · premio acreditado'];
-    var notas = ['Todo lo que cargaron este mes', 'Revisión de POM o del propietario', 'Mantenimiento ya los agendó', 'Se suman a la liquidación del viernes'];
+    var etapas = ['Reportados', 'En aprobación', 'Aprobados y en programación', 'Ejecutados y cobrados · premio acreditado'];
+    var notas = ['Todo lo que cargaron este mes', 'Revisión de POM o del propietario', 'Mantenimiento ya los agendó', 'Cobrados al propietario o al huésped'];
     var max = d.embudo[0] || 1;
     var ganadoHallazgos = d.embudo[3] * R.hallazgo;
     var enCamino = (d.embudo[1] + d.embudo[2]) * R.hallazgo;
@@ -743,7 +745,7 @@
     }).join('');
     var tickets = d.tickets.map(function (t) {
       var c = ['', 'nuevo', 'llegada', 'cambio', 'tipo'][t[2]];
-      return '<div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:14px">' + esc(t[1]) + '</span><div class="row"><span class="muted" style="font-size:12px">' + esc(t[0]) + '</span><span class="tag ' + c + '">' + ['', 'Reportado', 'En aprobación', 'En programación', 'Ejecutado · +' + $(R.hallazgo)][t[2]] + '</span></div></div>';
+      return '<div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:14px">' + esc(t[1]) + '</span><div class="row"><span class="muted" style="font-size:12px">' + esc(t[0]) + '</span><span class="tag ' + c + '">' + ['', 'Reportado', 'En aprobación', 'En programación', 'Cobrado · +' + $(R.hallazgo)][t[2]] + '</span></div></div>';
     }).join('');
     var dots = ''; for (var i = 0; i < R.racha.dias; i++) dots += '<span style="width:22px;height:22px;border-radius:999px;border:1px solid var(--cenote);background:' + (i < d.racha ? 'var(--cenote)' : 'none') + '"></span>';
     pinta(top({ back: '#/indicadores', sup: 'Vista previa', titulo: 'Premios y objetivos' }) +
@@ -751,7 +753,7 @@
       '<main style="padding-bottom:110px"><div class="head"><span class="lbl">Diciembre 2026 · ver como</span>' + selector + '</div>' +
       '<div class="kpis" style="grid-template-columns:1fr 1fr"><div><b>' + $(ganado) + '</b><span>Ganado este mes</span></div><div><b>' + $(enCamino) + '</b><span>En camino (hallazgos en proceso)</span></div></div>' +
       '<section class="sec"><span class="lbl">Ojos de la propiedad · hallazgos de mantenimiento</span><div class="card" style="gap:14px">' + embudo +
-        '<span class="muted" style="font-size:13px;border-top:1px solid var(--piedra);padding-top:10px">' + $(R.hallazgo) + ' por cada hallazgo con foto que Mantenimiento termina ejecutando. Los duplicados no cuentan.</span></div>' +
+        '<span class="muted" style="font-size:13px;border-top:1px solid var(--piedra);padding-top:10px">' + $(R.hallazgo) + ' por cada hallazgo con foto que se ejecuta y se cobra al propietario o al huésped. Los duplicados y los arreglos que paga POM no cuentan.</span></div>' +
         '<div class="list">' + tickets + '</div></section>' +
       '<section class="sec"><span class="lbl">Aceleradores de productividad</span>' +
         objetivo('Día fuerte', R.diaFuerte.min + ' o más servicios terminados en un mismo día', R.diaFuerte.monto,
@@ -760,16 +762,18 @@
           '<div style="display:flex;gap:8px;align-items:center">' + dots + '<span class="muted" style="font-size:13px">' + d.racha + ' de ' + R.racha.dias + ' días</span></div>', d.racha >= R.racha.dias) +
         objetivo('Semana completa', R.semana.min + ' o más servicios en la semana (viernes a jueves)', R.semana.monto,
           '<span class="muted" style="font-size:13px">' + d.semana + ' de ' + R.semana.min + ' esta semana</span>' + barra(d.semana, R.semana.min), d.semana >= R.semana.min) +
-        '<span class="muted" style="font-size:13px">Solo cuentan los servicios con puntaje 90 o más y sin corrección. La calidad va primero.</span></section>' +
+        '<span class="muted" style="font-size:13px">Solo cuentan los servicios cobrados al propietario o al huésped, con puntaje 90 o más y sin corrección. Los servicios sin cobro de POM no suman.</span></section>' +
       '<section class="sec"><span class="lbl">Inventarios</span>' +
-        objetivo('Inventario completo de una propiedad', 'Con fotos de cada espacio y cantidades de blancos, vajilla y equipamiento', R.inventario,
+        objetivo('Inventario completo de una propiedad', 'Con fotos de cada espacio y cantidades de blancos, vajilla y equipamiento. Solo si el propietario lo contrata.', R.inventario,
           '<div class="row"><span style="font-size:14px">Inventarios hechos</span><b style="font-size:17px;font-weight:400">' + d.inventarios + ' de ' + d.propiedades + '</b></div>' + barra(d.inventarios, d.propiedades) + '<span class="muted" style="font-size:12px">Próximamente: cargar el inventario desde la app.</span>', false) + '</section>' +
       '<section class="sec"><span class="lbl">Más premios</span><div class="list">' +
-        '<div class="row"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px">Daño de huésped detectado y cobrado</span><span class="muted" style="font-size:12px">Reportado en el check-out, con fotos, y cobrado al huésped · ' + d.extras.danos + ' este mes</span></div><span style="color:var(--cenote-osc)">+' + $(R.danoCobrado) + '</span></div>' +
-        '<div class="row"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px">Mes sin correcciones</span><span class="muted" style="font-size:12px">Ningún servicio devuelto por limpieza ni queja de huésped · ' + (d.extras.sinCorrecciones ? 'vas bien' : 'hubo 1 corrección') + '</span></div><span style="color:var(--cenote-osc)">+' + $(R.mesSinCorrecciones) + '</span></div>' +
-        '<div class="row"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px">Propiedad impecable</span><span class="muted" style="font-size:12px">' + R.cien.veces + ' cierres seguidos con 100 puntos en una misma propiedad · mejor racha: ' + d.extras.cien + '</span></div><span style="color:var(--cenote-osc)">+' + $(R.cien.monto) + '</span></div>' +
+        '<div class="row"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px">Daño de huésped detectado y cobrado</span><span class="muted" style="font-size:12px">Reportado en el check-out, con fotos. Se paga cuando el cobro al huésped entra · ' + d.extras.danos + ' este mes</span></div><span style="color:var(--cenote-osc)">+' + $(R.danoCobrado) + '</span></div>' +
       '</div></section>' +
-      '<section class="sec"><span class="lbl">Cómo se paga</span><p class="card" style="margin:0;font-size:14px;line-height:20px">Los premios se suman a la liquidación del viernes y se pagan al equipo completo. Un hallazgo se paga cuando la tarea se ejecuta, no cuando se reporta. Tope mensual por equipo: ' + $(R.tope) + '.</p></section>' +
+      '<section class="sec"><span class="lbl">Reconocimientos</span><div class="list">' +
+        '<div class="row"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px">Mes sin correcciones</span><span class="muted" style="font-size:12px">Ningún servicio devuelto ni queja de huésped · ' + (d.extras.sinCorrecciones ? 'vas bien' : 'hubo 1 corrección') + '</span></div><span class="tag">Insignia</span></div>' +
+        '<div class="row"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px">Propiedad impecable</span><span class="muted" style="font-size:12px">' + R.cien.veces + ' cierres seguidos con 100 puntos en una misma propiedad · mejor racha: ' + d.extras.cien + '</span></div><span class="tag">Insignia</span></div>' +
+      '</div></section>' +
+      '<section class="sec"><span class="lbl">Cómo se paga</span><p class="card" style="margin:0;font-size:14px;line-height:20px">Los premios se suman a la liquidación del viernes y se pagan al equipo completo, sin tope por mes. Solo se paga lo que ya se cobró al propietario o al huésped: un hallazgo, cuando la tarea se ejecuta y se cobra; no cuando se reporta.</p></section>' +
       '</main>' + tabs('ind'));
   }
   ACT.premiosEquipo = function (d) { PREMIOS_EQUIPO = d.v; render(); };
@@ -1091,7 +1095,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v22';
+  var VERSION = 'v23';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|login)?(\?.*)?$/;
   function pantallaSegura() {

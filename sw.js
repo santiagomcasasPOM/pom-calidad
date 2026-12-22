@@ -1,6 +1,6 @@
 // Guarda la app en el teléfono para que abra sin señal. Los datos se piden siempre a la red.
 // Los archivos de la app se piden a la red revalidando (sin la copia de 10 min de GitHub); sin señal, se usa la copia guardada.
-var V = 'pom-calidad-v28';
+var V = 'pom-calidad-v29';
 var ARCHIVOS = ['./', './index.html', './styles.css', './config.js', './store.js', './checklists.js', './api.js', './app.js', './manifest.webmanifest', './icons/logo-claro.png', './icons/icon-192.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(V).then(function (c) { return c.addAll(ARCHIVOS.map(function (u) { return new Request(u, { cache: 'reload' }); })); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (x) { return x !== V; }).map(function (x) { return caches.delete(x); })); })); self.clients.claim(); });

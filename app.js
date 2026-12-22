@@ -696,17 +696,17 @@
   // Ejemplo de temporada alta realista (ene–abr 2026: Limpi-Ar 16 a 20 servicios por semana; K Team 5 a 8).
   var PREMIOS_EJEMPLO = {
     'Limpi-Ar': {
-      semana: { rango: 'vie 18 al jue 24', hallazgos: 4, dias: 3, racha: 1, semanas: 1, semanaValor: 300, inventarios: 1, danos: 1, enCamino: 425, embudo: [11, 5, 3, 4] },
-      mes: { rango: 'diciembre', hallazgos: 22, dias: 12, racha: 3, semanas: 4, semanaValor: 2000, inventarios: 4, danos: 6, enCamino: 1150, embudo: [46, 15, 9, 22] },
+      semana: { rango: 'vie 18 al jue 24', hallazgos: 5, hallazgoValor: 220, dias: 3, racha: 1, semanas: 1, semanaValor: 400, inventarios: 1, inventarioValor: 600, danos: 1, enCamino: 480, embudo: [11, 5, 3, 3] },
+      mes: { rango: 'diciembre', hallazgos: 29, hallazgoValor: 1220, dias: 12, racha: 3, semanas: 4, semanaValor: 2600, inventarios: 4, inventarioValor: 2400, danos: 4, enCamino: 1320, embudo: [46, 29, 20, 16] },
       hoy: 2, rachaDias: 0, semanaServ: 14,
-      ultimos: [['+$300', 'Meta semanal nivel 1: 12 servicios', 'dom 20'], ['+$600', 'Racha de fuego: 3 días con 4 o más', 'dom 20'], ['+$200', 'Día fuerte: 4 servicios', 'dom 20'], ['+$150', 'Daño de huésped cobrado', 'Luum Zama PH 12 · sáb 19'], ['+$300', 'Inventario completo', 'Wayak - B1 · hoy']],
+      ultimos: [['+$600', 'Inventario completo · tamaño M', 'Wayak - B1 · hoy'], ['+$800', 'Racha de fuego: 3 días con 4 o más', 'dom 20'], ['+$400', 'Meta semanal nivel 1: 12 servicios', 'dom 20'], ['+$40', 'Hallazgo resuelto y cobrado', 'Edena 75 · dom 20'], ['+$200', 'Daño de huésped cobrado', 'Luum Zama PH 12 · sáb 19']],
       insignias: { sinCorrecciones: true, impecable: true }
     },
     'Kaoba Team': {
-      semana: { rango: 'vie 18 al jue 24', hallazgos: 3, dias: 1, racha: 0, semanas: 1, semanaValor: 150, inventarios: 1, danos: 1, enCamino: 200, embudo: [6, 2, 1, 3] },
-      mes: { rango: 'diciembre', hallazgos: 11, dias: 4, racha: 1, semanas: 4, semanaValor: 1250, inventarios: 2, danos: 2, enCamino: 525, embudo: [24, 8, 5, 11] },
+      semana: { rango: 'vie 18 al jue 24', hallazgos: 3, hallazgoValor: 100, dias: 1, racha: 0, semanas: 1, semanaValor: 200, inventarios: 1, inventarioValor: 400, danos: 1, enCamino: 240, embudo: [6, 3, 2, 1] },
+      mes: { rango: 'diciembre', hallazgos: 10, hallazgoValor: 400, dias: 4, racha: 1, semanas: 4, semanaValor: 1600, inventarios: 2, inventarioValor: 1000, danos: 1, enCamino: 600, embudo: [24, 10, 7, 5] },
       hoy: 1, rachaDias: 0, semanaServ: 6,
-      ultimos: [['+$300', 'Inventario completo', 'Kaoba 503 · hoy'], ['+$150', 'Meta semanal nivel 1: 5 servicios', 'sáb 19'], ['+$150', 'Daño de huésped cobrado', 'Kaoba 202 · sáb 19'], ['+$200', 'Día fuerte: 3 servicios', 'vie 18']],
+      ultimos: [['+$400', 'Inventario completo · tamaño S', 'Kaoba 503 · hoy'], ['+$200', 'Meta semanal nivel 1: 5 servicios', 'sáb 19'], ['+$200', 'Daño de huésped cobrado', 'Kaoba 202 · sáb 19'], ['+$250', 'Día fuerte: 3 servicios', 'vie 18']],
       insignias: { sinCorrecciones: true, impecable: false }
     }
   };
@@ -714,8 +714,8 @@
   // en un día unas 3 veces por mes; K Team (2 personas) hace 15 a 23 por mes y como máximo 3 por día. Por eso los umbrales van por equipo.
   // La meta semanal es por niveles (12 · 16 · 20): el monto de cada nivel es el total acumulado de la semana.
   var PREMIOS_REGLAS_EQ = {
-    'Limpi-Ar': { hallazgo: 25, diaFuerte: { min: 4, monto: 200 }, racha: { dias: 3, min: 4, monto: 600 }, niveles: [[12, 300], [16, 700], [20, 1200]], inventario: 300, danoCobrado: 150 },
-    'Kaoba Team': { hallazgo: 25, diaFuerte: { min: 3, monto: 200 }, racha: { dias: 3, min: 3, monto: 600 }, niveles: [[5, 150], [7, 350], [9, 600]], inventario: 300, danoCobrado: 150 }
+    'Limpi-Ar': { hallazgo: { validado: 20, resuelto: 40 }, diaFuerte: { min: 4, monto: 250 }, racha: { dias: 3, min: 4, monto: 800 }, niveles: [[12, 400], [16, 900], [20, 1500]], inventario: { S: 400, M: 600, L: 800, XL: 1000 }, danoCobrado: 200 },
+    'Kaoba Team': { hallazgo: { validado: 20, resuelto: 40 }, diaFuerte: { min: 3, monto: 250 }, racha: { dias: 3, min: 3, monto: 800 }, niveles: [[5, 200], [7, 450], [9, 750]], inventario: { S: 400, M: 600, L: 800, XL: 1000 }, danoCobrado: 200 }
   };
   // Devuelve las reglas del equipo y el próximo nivel semanal según los servicios ya hechos en la semana.
   function reglasDe(eq, servSemana) {
@@ -744,11 +744,11 @@
     var d = PREMIOS_EJEMPLO[PREMIOS_EQUIPO], R = reglasDe(PREMIOS_EQUIPO, d.semanaServ), per = d[PREMIOS_PERIODO];
     var $ = function (n) { return '$' + Number(n).toLocaleString('es-MX'); };
     var premios = [
-      { id: 'hallazgo', icon: 'lupa', nombre: 'Ojo de mantenimiento', regla: 'Hallazgo con foto que se arregla y se cobra', monto: R.hallazgo, n: per.hallazgos },
+      { id: 'hallazgo', icon: 'lupa', nombre: 'Ojo de mantenimiento', regla: '+' + $(R.hallazgo.validado) + ' cuando el propietario lo aprueba y paga el anticipo; +' + $(R.hallazgo.resuelto) + ' cuando se arregla y se cobra', monto: R.hallazgo.validado, n: per.hallazgos, valor: per.hallazgoValor },
       { id: 'dia', icon: 'rayo', nombre: 'Día fuerte', regla: R.diaFuerte.min + ' servicios en un día', monto: R.diaFuerte.monto, n: per.dias },
       { id: 'racha', icon: 'llama', nombre: 'Racha de fuego', regla: R.racha.dias + ' días seguidos con ' + R.racha.min + ' servicios', monto: R.racha.monto, n: per.racha },
       { id: 'semana', icon: 'cal', nombre: 'Meta semanal', regla: 'Niveles de ' + R.textoNiveles + ' servicios (vie a jue)', monto: R.niveles[0][1], n: per.semanas, valor: per.semanaValor },
-      { id: 'inv', icon: 'caja', nombre: 'Inventario', regla: 'Inventario completo de una propiedad', monto: R.inventario, n: per.inventarios },
+      { id: 'inv', icon: 'caja', nombre: 'Inventario', regla: 'Por tamaño: S ' + $(R.inventario.S) + ' · M ' + $(R.inventario.M) + ' · L ' + $(R.inventario.L) + ' · XL ' + $(R.inventario.XL), monto: R.inventario.S, n: per.inventarios, valor: per.inventarioValor },
       { id: 'dano', icon: 'escudo', nombre: 'Guardiana', regla: 'Daño de huésped detectado y cobrado', monto: R.danoCobrado, n: per.danos }
     ];
     var total = premios.reduce(function (t, x) { return t + (x.valor != null ? x.valor : x.n * x.monto); }, 0);
@@ -777,10 +777,10 @@
         (on ? '<b style="font-size:20px;font-weight:400;font-variant-numeric:tabular-nums">×' + x.n + '</b>' : '<span class="muted" style="display:flex;align-items:center;gap:4px;font-size:12px">' + PICON.candado + 'Por ganar</span>') + '</div>' +
         '<span style="font-size:14px;font-weight:500;line-height:18px">' + x.nombre + '</span>' +
         '<span class="muted" style="font-size:12px;line-height:16px">' + x.regla + '</span>' +
-        '<span style="font-size:14px;color:' + (on ? 'var(--cenote-osc)' : 'var(--suave)') + ';font-variant-numeric:tabular-nums">' + (on ? $(x.valor != null ? x.valor : x.n * x.monto) : '+' + $(x.monto) + (x.id === 'semana' ? ' nivel 1' : ' c/u')) + '</span></div>';
+        '<span style="font-size:14px;color:' + (on ? 'var(--cenote-osc)' : 'var(--suave)') + ';font-variant-numeric:tabular-nums">' + (on ? $(x.valor != null ? x.valor : x.n * x.monto) : (x.id === 'inv' ? 'desde ' : '+') + $(x.monto) + (x.id === 'semana' ? ' nivel 1' : (x.id === 'inv' ? '' : ' c/u'))) + '</span></div>';
     }).join('');
-    var pasos = ['Reportados', 'En aprobación', 'Programados', 'Cobrados'];
-    var track = '<div class="card" style="gap:12px"><div class="row"><span style="font-size:15px;font-weight:500">Tus hallazgos</span><span class="muted" style="font-size:13px">' + $(R.hallazgo) + ' c/u al cobrarse</span></div>' +
+    var pasos = ['Reportados', 'Aprobados +' + $(R.hallazgo.validado), 'Programados', 'Resueltos +' + $(R.hallazgo.resuelto)];
+    var track = '<div class="card" style="gap:12px"><div class="row"><span style="font-size:15px;font-weight:500">Tus hallazgos</span><span class="muted" style="font-size:13px">' + 'Se pagan en 2 partes</span></div>' +
       '<div style="display:grid;grid-template-columns:repeat(4,1fr);position:relative">' +
       '<div style="position:absolute;left:12.5%;right:12.5%;top:17px;height:2px;background:var(--piedra)"></div>' +
       per.embudo.map(function (n, i) { var fin = i === 3; return '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;position:relative"><span style="width:36px;height:36px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:15px;font-variant-numeric:tabular-nums;' + (fin ? 'background:var(--laton);color:var(--tinta)' : 'background:var(--sascab);border:1.5px solid var(--cenote);color:var(--cenote-osc)') + '">' + n + '</span><span style="font-size:11px;line-height:14px;text-align:center;color:var(--suave)">' + pasos[i] + '</span></div>'; }).join('') + '</div></div>';
@@ -794,7 +794,7 @@
       '<section class="sec"><span class="lbl">Tus premios ' + (PREMIOS_PERIODO === 'semana' ? 'de la semana' : 'del mes') + '</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + tiles + '</div></section>' +
       track + feed +
       '<section class="sec"><span class="lbl">Insignias del mes</span><div class="card" style="flex-direction:row;gap:12px;padding:16px 12px">' + insignia(d.insignias.sinCorrecciones, 'Mes perfecto', 'Sin correcciones ni quejas') + insignia(d.insignias.impecable, 'Propiedad impecable', '5 cierres seguidos con 100') + '</div></section>' +
-      '<p class="muted" style="font-size:12px;line-height:17px;margin:0;text-align:center">Los premios se pagan al equipo con la liquidación del viernes, cuando el trabajo ya se cobró al propietario o al huésped. Solo cuentan servicios con 90 puntos o más.</p>' +
+      '<p class="muted" style="font-size:12px;line-height:17px;margin:0;text-align:center">Los premios se pagan al equipo con la liquidación del viernes, solo con trabajo ya cobrado: el hallazgo, una parte cuando el propietario paga el anticipo y otra cuando se cobra el arreglo. Solo cuentan servicios con 90 puntos o más.</p>' +
       '</main>' + tabs('ind'));
     // Contador animado del total.
     var el = document.getElementById('premTotal'); if (!el) return;
@@ -813,34 +813,34 @@
     'Limpi-Ar': {
       vsAnterior: 14, reembolsos: 640, cobro: 'viernes 25',
       // [día, fecha, servicios, valor, premios, 'hoy'|null, programado(servicios), programado(valor)]
-      dias: [['Vie', '18', 4, 2600, 225], ['Sáb', '19', 4, 2700, 375], ['Dom', '20', 4, 2550, 1125], ['Lun', '21', 2, 1250, 325, 'hoy'], ['Mar', '22', 0, 0, 0, null, 1, 650], ['Mié', '23', 0, 0, 0, null, 1, 650], ['Jue', '24', 0, 0, 0, null, 0, 0]],
+      dias: [['Vie', '18', 4, 2600, 310], ['Sáb', '19', 4, 2700, 470], ['Dom', '20', 4, 2550, 1510], ['Lun', '21', 2, 1250, 680, 'hoy'], ['Mar', '22', 0, 0, 0, null, 1, 650], ['Mié', '23', 0, 0, 0, null, 1, 650], ['Jue', '24', 0, 0, 0, null, 0, 0]],
       detalle: {
-        '18': [['Wayak - Villa Yikal (1)', 'Check-out', 700], ['Luum Zama - 777 - PH 11', 'Check-out', 650], ['Edena 75', 'Refresh', 500], ['Xalet PH B-401', 'Check-out', 750], ['Premio', 'Día fuerte', 200, 1], ['Premio', 'Hallazgo cobrado', 25, 1]],
-        '19': [['Luum Zama - 777 - PH 12', 'Check-out + Check-in', 900], ['Wayak - Master Garden', 'Check-out', 700], ['Paramar Black - 12', 'Refresh', 500], ['Zama 120 - 2', 'Check-in', 600], ['Premio', 'Día fuerte', 200, 1], ['Premio', 'Daño de huésped cobrado', 150, 1], ['Premio', 'Hallazgo cobrado', 25, 1]],
-        '20': [['Wayak - B1', 'Check-in', 600], ['Luum Zama - 777 - PH 12', 'Check-in', 600], ['Wayak - Villa Sa’am (2)', 'Profunda', 850], ['Kune - Unidad 211', 'Refresh', 500], ['Premio', 'Racha de fuego', 600, 1], ['Premio', 'Meta semanal nivel 1', 300, 1], ['Premio', 'Día fuerte', 200, 1], ['Premio', 'Hallazgo cobrado', 25, 1]],
-        '21': [['Central Park Lagunas D309', 'Check-out + Check-in', 800], ['Mistiq Gardens - 023', 'Refresh', 450], ['Premio', 'Inventario Wayak - B1', 300, 1], ['Premio', 'Hallazgo cobrado', 25, 1]]
+        '18': [['Wayak - Villa Yikal (1)', 'Check-out', 700], ['Luum Zama - 777 - PH 11', 'Check-out', 650], ['Edena 75', 'Refresh', 500], ['Xalet PH B-401', 'Check-out', 750], ['Premio', 'Día fuerte', 250, 1], ['Premio', 'Hallazgo aprobado por el propietario', 20, 1], ['Premio', 'Hallazgo resuelto y cobrado', 40, 1]],
+        '19': [['Luum Zama - 777 - PH 12', 'Check-out + Check-in', 900], ['Wayak - Master Garden', 'Check-out', 700], ['Paramar Black - 12', 'Refresh', 500], ['Zama 120 - 2', 'Check-in', 600], ['Premio', 'Día fuerte', 250, 1], ['Premio', 'Daño de huésped cobrado', 200, 1], ['Premio', 'Hallazgo aprobado por el propietario', 20, 1]],
+        '20': [['Wayak - B1', 'Check-in', 600], ['Luum Zama - 777 - PH 12', 'Check-in', 600], ['Wayak - Villa Sa’am (2)', 'Profunda', 850], ['Kune - Unidad 211', 'Refresh', 500], ['Premio', 'Racha de fuego', 800, 1], ['Premio', 'Meta semanal nivel 1', 400, 1], ['Premio', 'Día fuerte', 250, 1], ['Premio', 'Hallazgo aprobado por el propietario', 20, 1], ['Premio', 'Hallazgo resuelto y cobrado', 40, 1]],
+        '21': [['Central Park Lagunas D309', 'Check-out + Check-in', 800], ['Mistiq Gardens - 023', 'Refresh', 450], ['Premio', 'Inventario Wayak - B1 · M', 600, 1], ['Premio', '2 hallazgos aprobados por el propietario', 40, 1], ['Premio', 'Hallazgo resuelto y cobrado', 40, 1]]
       },
-      semanas: [['27 nov – 3 dic', 13, 8450, 1350, 'Pagado vie 4'], ['4 – 10 dic', 17, 11050, 2600, 'Pagado vie 11'], ['11 – 17 dic', 18, 11700, 2850, 'Pagado vie 18'], ['18 – 24 dic', 14, 9100, 2050, 'en curso', 2, 1300], ['25 – 31 dic', 0, 0, 0, 'programada', 19, 12350]]
+      semanas: [['27 nov – 3 dic', 13, 8450, 1900, 'Pagado vie 4'], ['4 – 10 dic', 17, 11050, 3600, 'Pagado vie 11'], ['11 – 17 dic', 18, 11700, 3950, 'Pagado vie 18'], ['18 – 24 dic', 14, 9100, 2970, 'en curso', 2, 1300], ['25 – 31 dic', 0, 0, 0, 'programada', 19, 12350]]
     },
     'Kaoba Team': {
       vsAnterior: 9, reembolsos: 280, cobro: 'viernes 25',
-      dias: [['Vie', '18', 3, 1950, 225], ['Sáb', '19', 2, 1300, 325], ['Dom', '20', 0, 0, 0], ['Lun', '21', 1, 650, 325, 'hoy'], ['Mar', '22', 0, 0, 0, null, 1, 650], ['Mié', '23', 0, 0, 0, null, 1, 650], ['Jue', '24', 0, 0, 0, null, 0, 0]],
+      dias: [['Vie', '18', 3, 1950, 310], ['Sáb', '19', 2, 1300, 420], ['Dom', '20', 0, 0, 0], ['Lun', '21', 1, 650, 420, 'hoy'], ['Mar', '22', 0, 0, 0, null, 1, 650], ['Mié', '23', 0, 0, 0, null, 1, 650], ['Jue', '24', 0, 0, 0, null, 0, 0]],
       detalle: {
-        '18': [['Kaoba 202 - Bahía Tankah', 'Check-out', 650], ['Kaoba 203 - Bahía Tankah', 'Check-out', 650], ['Kaoba 503 - Bahía Tankah', 'Refresh', 650], ['Premio', 'Día fuerte', 200, 1], ['Premio', 'Hallazgo cobrado', 25, 1]],
-        '19': [['Kaoba 202 - Bahía Tankah', 'Check-in', 650], ['Kaoba 203 - Bahía Tankah', 'Check-in', 650], ['Premio', 'Meta semanal nivel 1', 150, 1], ['Premio', 'Daño de huésped cobrado', 150, 1], ['Premio', 'Hallazgo cobrado', 25, 1]],
+        '18': [['Kaoba 202 - Bahía Tankah', 'Check-out', 650], ['Kaoba 203 - Bahía Tankah', 'Check-out', 650], ['Kaoba 503 - Bahía Tankah', 'Refresh', 650], ['Premio', 'Día fuerte', 250, 1], ['Premio', 'Hallazgo aprobado por el propietario', 20, 1], ['Premio', 'Hallazgo resuelto y cobrado', 40, 1]],
+        '19': [['Kaoba 202 - Bahía Tankah', 'Check-in', 650], ['Kaoba 203 - Bahía Tankah', 'Check-in', 650], ['Premio', 'Meta semanal nivel 1', 200, 1], ['Premio', 'Daño de huésped cobrado', 200, 1], ['Premio', 'Hallazgo aprobado por el propietario', 20, 1]],
         '20': [],
-        '21': [['Kaoba 503 - Bahía Tankah', 'Check-in', 650], ['Premio', 'Inventario Kaoba 503', 300, 1], ['Premio', 'Hallazgo cobrado', 25, 1]]
+        '21': [['Kaoba 503 - Bahía Tankah', 'Check-in', 650], ['Premio', 'Inventario Kaoba 503 · S', 400, 1], ['Premio', 'Hallazgo aprobado por el propietario', 20, 1]]
       },
-      semanas: [['27 nov – 3 dic', 5, 3250, 500, 'Pagado vie 4'], ['4 – 10 dic', 8, 5200, 1050, 'Pagado vie 11'], ['11 – 17 dic', 9, 5850, 1400, 'Pagado vie 18'], ['18 – 24 dic', 6, 3900, 875, 'en curso', 2, 1300], ['25 – 31 dic', 0, 0, 0, 'programada', 8, 5200]]
+      semanas: [['27 nov – 3 dic', 5, 3250, 650, 'Pagado vie 4'], ['4 – 10 dic', 8, 5200, 1400, 'Pagado vie 11'], ['11 – 17 dic', 9, 5850, 1800, 'Pagado vie 18'], ['18 – 24 dic', 6, 3900, 1150, 'en curso', 2, 1300], ['25 – 31 dic', 0, 0, 0, 'programada', 8, 5200]]
     }
   };
   function premiosDe(per, R) {
     return [
-      { icon: 'lupa', nombre: 'Ojo de mantenimiento', monto: R.hallazgo, n: per.hallazgos },
+      { icon: 'lupa', nombre: 'Ojo de mantenimiento', monto: R.hallazgo.validado, n: per.hallazgos, valor: per.hallazgoValor },
       { icon: 'rayo', nombre: 'Día fuerte', monto: R.diaFuerte.monto, n: per.dias },
       { icon: 'llama', nombre: 'Racha de fuego', monto: R.racha.monto, n: per.racha },
       { icon: 'cal', nombre: 'Meta semanal', monto: R.niveles[0][1], n: per.semanas, valor: per.semanaValor },
-      { icon: 'caja', nombre: 'Inventario', monto: R.inventario, n: per.inventarios },
+      { icon: 'caja', nombre: 'Inventario', monto: R.inventario.S, n: per.inventarios, valor: per.inventarioValor },
       { icon: 'escudo', nombre: 'Guardiana', monto: R.danoCobrado, n: per.danos }
     ];
   }
@@ -918,14 +918,14 @@
       ['rayo', 'Día fuerte', pd.hoy, R.diaFuerte.min, 'servicios hoy', R.diaFuerte.monto],
       ['cal', 'Meta semanal · nivel ' + R.semana.nivel, pd.semanaServ, R.semana.min, 'servicios esta semana', R.semana.monto],
       ['llama', 'Racha de fuego', pd.rachaDias, R.racha.dias, 'días con ' + R.racha.min + ' o más', R.racha.monto],
-      ['lupa', 'Ojo de mantenimiento', pd.semana.embudo[3], pd.semana.embudo[0], 'hallazgos cobrados', R.hallazgo]
+      ['lupa', 'Ojo de mantenimiento', pd.semana.embudo[3], pd.semana.embudo[1], 'aprobados ya resueltos', R.hallazgo]
     ];
     var retosH = '<section class="sec"><div class="row"><span class="lbl">Retos activos</span><a href="#/premios" class="muted" style="font-size:12px">Ver todos →</a></div>' +
       '<div style="display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory">' + retos.map(function (r) {
         var falta = Math.max(0, r[3] - r[2]);
         return '<div class="card" style="width:156px;min-width:156px;flex:none;scroll-snap-align:start;align-items:flex-start;gap:6px">' + anillo(r[2], r[3], r[0]) +
           '<span style="font-size:14px;font-weight:500">' + r[1] + '</span><span class="muted" style="font-size:12px">' + r[2] + ' de ' + r[3] + ' ' + r[4] + '</span>' +
-          '<span style="font-size:13px;color:var(--cenote-osc)">' + (r[1] === 'Ojo de mantenimiento' ? '+' + $(r[5]) + ' c/u' : (falta ? 'Faltan ' + falta + ' · +' + $(r[5]) : 'Logrado · +' + $(r[5]))) + '</span></div>';
+          '<span style="font-size:13px;color:var(--cenote-osc)">' + (r[1] === 'Ojo de mantenimiento' ? '+' + $(r[5].validado) + ' aprobado · +' + $(r[5].resuelto) + ' resuelto' : (falta ? 'Faltan ' + falta + ' · +' + $(r[5]) : 'Logrado · +' + $(r[5]))) + '</span></div>';
       }).join('') + '</div></section>';
     // ----- Billetera / estado de cuenta
     var w = g.semanas, actual = w[3], aCobrar = actual[2] + actual[3] + g.reembolsos;
@@ -1276,7 +1276,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v28';
+  var VERSION = 'v29';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {

@@ -323,16 +323,18 @@
       var accion;
       if (sv.estado === 'CANCELADO') accion = '<button class="btn" disabled>Servicio cancelado</button>';
       else if (sv.estado === 'REALIZADO' || sv.estado === 'REVISAR') accion = '<button class="btn" disabled>Servicio terminado</button>';
+      else if (esExterno(sv.equipo) && esCoord()) accion = '<a class="btn" href="#/cierre-externo/' + esc(codigo) + '">Cerrar servicio externo</a>' +
+        '<a class="btn sec2" target="_blank" rel="noopener" href="https://wa.me/' + telWa(sv.proveedorTelefono) + '?text=' + encodeURIComponent(textoWhatsApp(sv)) + '">Enviar el servicio por WhatsApp</a>';
       else if (/^inventario$/i.test(sv.tipo || '')) accion = '<a class="btn" href="#/inventario/' + esc(codigo) + '">Hacer inventario</a>';
       else if (!b.iniciado) accion = '<button class="btn" data-act="iniciar" data-c="' + esc(codigo) + '">Iniciar servicio</button>';
       else if (listos >= cks.length) accion = '<a class="btn" href="#/fin/' + esc(codigo) + '">Revisión final y terminar</a>';
       else accion = '<a class="btn" href="#/c/' + esc(codigo) + '/' + primerPendiente(sv, b) + '">Continuar checklist · ' + listos + ' de ' + cks.length + '</a>';
       pinta(top({ back: '#/hoy', sup: sv.codigo, titulo: 'Tarjeta de servicio', der: sv.carpeta ? '<a href="' + esc(sv.carpeta) + '" target="_blank" rel="noopener" style="color:#FAF8F3;font-size:13px">Drive</a>' : '' }) + avisos() +
         '<main style="padding-bottom:150px"><div class="head"><span class="lbl">' + esc(sv.tipo) + ' · Tamaño ' + esc(sv.tamano || '—') + ' · ' + esc(sv.tipoProp || '') + '</span><h1 class="disp" style="font-size:32px;line-height:38px">' + esc(sv.propiedad) + '</h1><div class="wrap" style="padding-top:4px">' + etiqueta(sv) + (b.iniciado ? '<span class="tag nuevo">En curso desde ' + hm(b.iniciado) + '</span>' : '') + '</div></div>' +
-        '<div class="kpis" style="grid-template-columns:' + (verPagos() ? '1fr 1fr' : '1fr') + '"><div style="border-top:0"><span class="lbl">Horario</span><span style="font-size:15px;color:var(--tinta)">' + esc(fechaCorta(sv.fechaISO)) + ' · ' + esc(sv.inicio) + ' – ' + esc(sv.fin) + '</span>' + (esCoord() && editable(sv) ? '<a href="#/editar/' + esc(codigo) + '" style="font-size:13px;color:var(--cenote);text-decoration:underline;padding-top:2px">Cambiar fecha u horario</a>' : '') + '</div>' + (verPagos() ? '<div style="border-top:0"><span class="lbl">' + (esCoord() ? 'Costo del servicio' : 'Tu pago') + '</span><span style="font-size:15px;color:var(--tinta)">' + (typeof sv.tarifa === 'number' ? '$' + sv.tarifa.toLocaleString('es-MX') + ' MXN' : 'Tarifa pendiente') + '</span></div>' : '') + '</div>' +
+        '<div class="kpis" style="grid-template-columns:' + (verPagos() ? '1fr 1fr' : '1fr') + '"><div style="border-top:0"><span class="lbl">Horario</span><span style="font-size:15px;color:var(--tinta)">' + esc(fechaCorta(sv.fechaISO)) + ' · ' + esc(sv.inicio) + ' – ' + esc(sv.fin) + '</span>' + (esCoord() && editable(sv) ? '<a href="#/editar/' + esc(codigo) + '" style="font-size:13px;color:var(--cenote);text-decoration:underline;padding-top:2px">Cambiar fecha u horario</a>' : '') + '</div>' + (verPagos() ? '<div style="border-top:0"><span class="lbl">' + (esCoord() ? 'Costo del servicio' : 'Tu pago') + '</span><span style="font-size:15px;color:var(--tinta)">' + (esExterno(sv.equipo) ? (sv.costoExterno ? '$' + Number(sv.costoExterno).toLocaleString('es-MX') + ' MXN · externo' : 'Costo por acordar') : (typeof sv.tarifa === 'number' ? '$' + sv.tarifa.toLocaleString('es-MX') + ' MXN' : 'Tarifa pendiente')) + '</span></div>' : '') + '</div>' +
         (sv.nota ? '<section class="sec"><span class="lbl">Nota del coordinador</span><p class="card" style="margin:0;font-size:15px;line-height:22px">' + esc(sv.nota) + '</p></section>' : '') +
         '<section class="sec"><span class="lbl">Acceso</span><span class="muted">Consultar el canal seguro. La app no guarda códigos.</span></section>' +
-        '<section class="sec"><span class="lbl">¿Quién trabajó?</span><div class="chips">' + miembros.map(function (m) { var on = quien.indexOf(m) >= 0; return '<button class="chip ' + (on ? '' : 'off') + '" data-act="quien" data-c="' + esc(codigo) + '" data-n="' + esc(m) + '" aria-pressed="' + on + '">' + esc(m) + '</button>'; }).join('') + '<button class="chip off" data-act="quienOtro" data-c="' + esc(codigo) + '">+ Otra persona</button></div></section>' +
+        (esExterno(sv.equipo) ? '<section class="sec"><span class="lbl">Proveedor externo</span><span class="muted">' + esc(nombreEquipo(sv.equipo).replace('Externo · ', '')) + ' no usa la app. Mándale el servicio por WhatsApp y, al terminar, ciérralo con sus fotos.</span></section>' : '<section class="sec"><span class="lbl">¿Quién trabajó?</span><div class="chips">' + miembros.map(function (m) { var on = quien.indexOf(m) >= 0; return '<button class="chip ' + (on ? '' : 'off') + '" data-act="quien" data-c="' + esc(codigo) + '" data-n="' + esc(m) + '" aria-pressed="' + on + '">' + esc(m) + '</button>'; }).join('') + '<button class="chip off" data-act="quienOtro" data-c="' + esc(codigo) + '">+ Otra persona</button></div></section>') +
         (sv.hallazgos && sv.hallazgos.length ? '<section class="sec"><span class="lbl">Últimos hallazgos de esta propiedad</span><div class="list">' + sv.hallazgos.map(function (h) { return '<div><div style="font-size:14px">' + esc(h.texto) + '</div><div class="muted" style="font-size:12px">' + esc(h.detalle) + '</div></div>'; }).join('') + '</div></section>' : '') +
         '</main><div class="foot">' + accion + (esCoord() && editable(sv) ? '<a class="btn sec2" href="#/editar/' + esc(codigo) + '">Editar fecha, horario o equipo</a>' : '<a class="btn sec2" href="#/reportar?s=' + esc(codigo) + '">Reportar mantenimiento o faltante</a>') + '</div>');
     }).catch(error);
@@ -1144,7 +1146,6 @@
     var dur = durNueva(), autoFin = sumarHoras(N.inicio, dur || 3);
     if (!N.finTocado) N.fin = autoFin;
     if (!N.eqTocado) N.equipo = equipoPorRegla(N.propiedad, N.tipo);
-    var eqs = EQUIPOS.indexOf(N.equipo) < 0 ? EQUIPOS.concat([N.equipo]) : EQUIPOS;
     var propSel = N.propiedad
       ? '<div class="card" style="gap:4px;border-top:2px solid var(--cenote)"><div class="row"><span class="prop">' + esc(N.propiedad) + '</span><button class="btn sec2" style="min-height:34px;padding:4px 12px;font-size:13px" data-act="nCambiarProp">Cambiar</button></div><span class="muted">Tamaño ' + esc(N.tamano || '—') + ' · ' + esc(N.tipoProp || '—') +  '</span>' + (N.tamano ? '' : '<span class="muted" style="font-size:12px;color:#9a4b33">Sin tamaño en el Maestro de Owners: el fin no se calcula solo, pon el horario a mano.</span>') + '</div>'
       : '<input class="fld" id="nBusca" placeholder="Buscar entre ' + props.length + ' propiedades" data-in="nBusca" value="' + esc(N.busca || '') + '" autocomplete="off">' +
@@ -1162,7 +1163,8 @@
         (/Check-in/.test(N.tipo) ? '<label class="f"><span class="lbl">Llegada del huésped (opcional)</span><input class="fld" id="nLleg" type="time" step="900" value="' + esc(N.llegada || '') + '" data-in="nCampo" data-k="llegada"></label>' : '') +
       '</section>' +
       '<section class="sec"><span class="lbl">4 · Equipo y cobro</span>' +
-        '<label class="f"><span class="lbl">Equipo' + (N.eqTocado ? '' : ' · asignado por regla') + '</span><select class="fld" id="nEq" data-in="nEq">' + eqs.map(function (e) { return '<option value="' + esc(e) + '"' + (e === N.equipo ? ' selected' : '') + '>' + esc(nombreEquipo(e)) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="f"><span class="lbl">Equipo' + (N.eqTocado ? '' : ' · asignado por regla') + '</span><select class="fld" id="nEq" data-in="nEq">' + opcionesEquipo(N.equipo) + '</select></label>' +
+        (N.equipo === OTRO ? bloqueProveedor(provEstado('n'), 'n') : '') +
         '<label class="f"><span class="lbl">Se cobra a</span><select class="fld" id="nCobro" data-in="nCampo" data-k="cobro">' + ['Huésped', 'Propietario', 'POM (sin cobro)'].map(function (c) { return '<option' + (c === N.cobro ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></label>' +
         '<label class="f"><span class="lbl">Nota para el equipo (opcional)</span><textarea class="fld" id="nNota" data-in="nCampo" data-k="nota" placeholder="Ej. el owner llega a las 18:00, dejar toallas extra">' + esc(N.nota || '') + '</textarea></label>' +
       '</section>' +
@@ -1184,7 +1186,7 @@
     if (d.k === 'fin') N.finTocado = true;
     if (d.k === 'inicio' && !N.finTocado) { N.fin = sumarHoras(N.inicio, durNueva() || 3); var f = document.getElementById('nFin'); if (f) f.value = N.fin; }
   };
-  IN.nEq = function (d, el) { N.equipo = el.value; N.eqTocado = true; };
+  IN.nEq = function (d, el) { var antes = N.equipo; N.equipo = el.value; N.eqTocado = true; if (antes === OTRO || el.value === OTRO) pintaNuevo(); };
   ACT.nProp = function (d) { var p = (N.props || []).find(function (x) { return x.id === d.p; }) || {}; N.propiedad = p.id; N.tamano = p.tamano; N.tipoProp = p.tipo; N.estadoProp = p.estado || ''; N.finTocado = false; pintaNuevo(); };
   ACT.nCambiarProp = function () { N.propiedad = null; N.enfocar = true; pintaNuevo(); };
   ACT.nTipo = function (d) {
@@ -1199,6 +1201,11 @@
     if (!N.fechaISO || N.fechaISO < hoy()) { err.textContent = 'Elige una fecha de hoy en adelante.'; return; }
     if (aMin(N.inicio) == null || aMin(N.fin) == null || aMin(N.fin) <= aMin(N.inicio)) { err.textContent = 'La hora de fin tiene que ser después de la de inicio.'; return; }
     var datos = { propiedad: N.propiedad, tipo: N.tipo, fechaISO: N.fechaISO, inicio: N.inicio, fin: N.fin, equipo: N.equipo, llegada: N.llegada || '', cobro: N.cobro, nota: (N.nota || '').trim(), tamano: N.tamano || '', tipoProp: N.tipoProp || '' };
+    if (N.equipo === OTRO) {
+      var pv = provDatos(provEstado('n'));
+      if (typeof pv === 'string') { err.textContent = pv; return; }
+      Object.assign(datos, pv); guardarProveedor({ nombre: pv.proveedor_nombre, modo: pv.proveedor_modo, telefono: pv.proveedor_telefono });
+    }
     var listo = ocupado('btnCrear', 'Creando…');
     API.buscarDuplicado(datos.propiedad, datos.fechaISO, datos.tipo).then(function (dup) {
       if (!dup) return true;
@@ -1213,6 +1220,109 @@
     }).catch(function (e) { listo(); if (e && e.sesion) return salir(); err.textContent = motivoError(e); });
   };
 
+  // ---------- Proveedores externos (otro equipo / proveedor) ----------
+  // "Solo esta vez": no usa la app. Coordinación le pasa el servicio por WhatsApp y lo cierra subiendo las fotos que mande.
+  // Se paga aparte por Tesorería (no entra en la liquidación del viernes de los equipos).
+  // "Lo vamos a usar seguido": n8n le crea un usuario tercerizado (entra con código por correo, ve solo sus servicios y su pago).
+  var OTRO = '__otro__';
+  function proveedoresGuardados() { try { return JSON.parse(localStorage.getItem('pom.proveedores') || '[]'); } catch (x) { return []; } }
+  function guardarProveedor(p) {
+    try {
+      var l = proveedoresGuardados().filter(function (x) { return x.nombre.toLowerCase() !== p.nombre.toLowerCase(); });
+      l.unshift(p); localStorage.setItem('pom.proveedores', JSON.stringify(l.slice(0, 20)));
+    } catch (x) {}
+  }
+  function esExterno(eq) { return /^Externo · /.test(eq || ''); }
+  function opcionesEquipo(actual) {
+    var base = EQUIPOS.slice();
+    proveedoresGuardados().forEach(function (p) { var v = p.modo === 'recurrente' ? p.nombre : 'Externo · ' + p.nombre; if (base.indexOf(v) < 0) base.push(v); });
+    if (actual && actual !== OTRO && base.indexOf(actual) < 0) base.push(actual);
+    return base.map(function (e) { return '<option value="' + esc(e) + '"' + (e === actual ? ' selected' : '') + '>' + esc(nombreEquipo(e)) + '</option>'; }).join('') +
+      '<option value="' + OTRO + '"' + (actual === OTRO ? ' selected' : '') + '>+ Otro proveedor…</option>';
+  }
+  // Bloque que aparece al elegir "+ Otro proveedor…". P = estado del bloque (en N o en S.edit).
+  function bloqueProveedor(P, pre) {
+    var unica = P.modo !== 'recurrente';
+    return '<div class="card" style="gap:12px;border-top:2px solid var(--laton)">' +
+      '<span class="lbl" style="color:var(--tinta)">Otro proveedor</span>' +
+      '<label class="f"><span class="lbl">Nombre del proveedor o persona</span><input class="fld" id="' + pre + 'PNom" data-in="provCampo" data-pre="' + pre + '" data-k="nombre" value="' + esc(P.nombre || '') + '" placeholder="Ej. Limpiezas Maya / Rosa Pérez" autocomplete="off"></label>' +
+      '<label class="f"><span class="lbl">WhatsApp (opcional)</span><input class="fld" id="' + pre + 'PTel" type="tel" inputmode="tel" data-in="provCampo" data-pre="' + pre + '" data-k="telefono" value="' + esc(P.telefono || '') + '" placeholder="Ej. 984 123 4567"></label>' +
+      '<div class="f"><span class="lbl">¿Cuánto lo vamos a usar?</span><div class="chips">' +
+        '<button class="chip ' + (unica ? '' : 'off') + '" data-act="provModo" data-pre="' + pre + '" data-v="unica" aria-pressed="' + unica + '">Solo esta vez</button>' +
+        '<button class="chip ' + (unica ? 'off' : '') + '" data-act="provModo" data-pre="' + pre + '" data-v="recurrente" aria-pressed="' + !unica + '">Lo vamos a usar seguido</button></div></div>' +
+      (unica
+        ? '<span class="muted" style="font-size:13px;line-height:19px">No usa la app ni hace falta capacitarlo. Le mandas el servicio por WhatsApp desde la tarjeta y, al terminar, tú lo cierras subiendo las fotos que te mande. Se le paga aparte por Tesorería.</span>'
+        : '<label class="f"><span class="lbl">Correo para entrar a la app</span><input class="fld" id="' + pre + 'PMail" type="email" data-in="provCampo" data-pre="' + pre + '" data-k="correo" value="' + esc(P.correo || '') + '" placeholder="correo@ejemplo.com" autocomplete="off"></label>' +
+          '<span class="muted" style="font-size:13px;line-height:19px">Queda como tercerizado: entra con un código por correo y ve solo sus servicios y su pago, nunca códigos de acceso ni precios al cliente. Hace falta una capacitación corta (15 min) y aprobar sus tarifas en "Tarifas de equipos".</span>') +
+      '<label class="f"><span class="lbl">Costo acordado por este servicio (MXN)</span><input class="fld" id="' + pre + 'PCosto" type="number" inputmode="numeric" min="0" step="50" data-in="provCampo" data-pre="' + pre + '" data-k="costo" value="' + esc(P.costo || '') + '" placeholder="Ej. 900"></label>' +
+      '<span class="muted" style="font-size:12px">El costo tiene que quedar por debajo de lo que se cobra al cliente: la unidad tiene que ser rentable.</span>' +
+      '</div>';
+  }
+  function provEstado(pre) { if (pre === 'n') return N.prov = N.prov || { modo: 'unica' }; S.edit.prov = S.edit.prov || { modo: 'unica' }; return S.edit.prov; }
+  IN.provCampo = function (d, el) { provEstado(d.pre)[d.k] = el.value; };
+  ACT.provModo = function (d) { if (d.pre === 'e') edLee(); provEstado(d.pre).modo = d.v; if (d.pre === 'n') pintaNuevo(); else pintaEditar(); };
+  // Valida el bloque y devuelve los campos para n8n, o un texto de error.
+  function provDatos(P) {
+    var nom = (P.nombre || '').trim();
+    if (nom.length < 3) return 'Escribe el nombre del proveedor.';
+    if (P.modo === 'recurrente' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((P.correo || '').trim())) return 'Escribe un correo válido para que pueda entrar a la app.';
+    var costo = P.costo ? Number(P.costo) : null;
+    if (costo != null && (isNaN(costo) || costo < 0)) return 'El costo tiene que ser un número.';
+    return {
+      equipo: P.modo === 'recurrente' ? nom : 'Externo · ' + nom,
+      proveedor_nombre: nom, proveedor_modo: P.modo === 'recurrente' ? 'recurrente' : 'unica',
+      proveedor_telefono: (P.telefono || '').replace(/[^\d+]/g, ''), proveedor_correo: (P.correo || '').trim(), costo_externo: costo == null ? '' : costo
+    };
+  }
+  // WhatsApp para el proveedor externo: datos del servicio, nunca códigos de acceso.
+  function textoWhatsApp(sv) {
+    return 'Hola, te escribe Coordinación de POM Living.\nServicio: ' + sv.tipo + '\nPropiedad: ' + sv.propiedad + '\nFecha: ' + fechaLarga(sv.fechaISO) + ', de ' + sv.inicio + ' a ' + sv.fin +
+      (sv.nota ? '\nNota: ' + sv.nota : '') + '\nEl acceso te lo pasamos por el canal seguro. Al terminar, mándanos por aquí fotos de cada espacio (sala, cocina, recámaras, baños y exterior). Gracias.';
+  }
+  function telWa(t) { var d = String(t || '').replace(/\D/g, ''); if (d.length === 10) d = '52' + d; return d; }
+
+  // Cierre de un servicio externo "solo esta vez": coordinación sube las fotos que mandó el proveedor.
+  var CX = null;
+  function vistaCierreExterno(codigo) {
+    if (!esCoord()) return ir('#/s/' + codigo);
+    cargando();
+    API.servicio(codigo).then(function (sv) {
+      if (!CX || CX.codigo !== codigo) CX = { codigo: codigo, fotos: [], costo: sv.costoExterno || '', comentario: '' };
+      pinta(top({ back: '#/s/' + codigo, sup: sv.codigo, titulo: 'Cerrar servicio externo' }) +
+        '<main style="padding-bottom:150px"><div class="head"><span class="lbl">' + esc(sv.tipo) + ' · ' + esc(nombreEquipo(sv.equipo)) + '</span><h1 class="disp" style="font-size:30px;line-height:36px">' + esc(sv.propiedad) + '</h1></div>' +
+        '<span class="muted">Sube las fotos que te mandó el proveedor (al menos una por espacio). Quedan en la carpeta del servicio, como evidencia.</span>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' + CX.fotos.map(function (f, i) { return '<button data-act="cxQuitar" data-i="' + i + '" aria-label="Quitar foto" style="position:relative;border:0;padding:0;background:none"><img class="thumb" src="' + objURL(f) + '" alt=""><span style="position:absolute;top:-6px;right:-6px;background:var(--tinta);color:var(--sobre);border-radius:999px;width:20px;height:20px;font-size:12px;line-height:20px">×</span></button>'; }).join('') +
+        (CX.fotos.length < 12 ? '<button class="btn sec2 sm" data-act="cxFoto" style="width:auto;padding:0 14px">Agregar fotos</button>' : '') + '</div>' +
+        '<label class="f"><span class="lbl">Costo final a pagar (MXN)</span><input class="fld" id="cxCosto" type="number" inputmode="numeric" min="0" step="50" value="' + esc(CX.costo) + '"></label>' +
+        '<label class="f"><span class="lbl">Comentario (opcional)</span><textarea class="fld" id="cxCom" placeholder="Ej. quedó bien; faltó repasar la terraza">' + esc(CX.comentario) + '</textarea></label>' +
+        '<span class="muted" id="cxErr" style="color:#9a4b33" role="alert"></span>' +
+        '</main><div class="foot"><button class="btn" id="btnCx" data-act="cxEnviar"' + (CX.fotos.length ? '' : ' disabled') + '>' + (CX.fotos.length ? 'Marcar como realizado' : 'Falta al menos una foto') + '</button></div>');
+    }).catch(error);
+  }
+  function cxGuardaCampos() { var c = document.getElementById('cxCosto'), m = document.getElementById('cxCom'); if (CX && c) CX.costo = c.value; if (CX && m) CX.comentario = m.value; }
+  ACT.cxFoto = function () {
+    cxGuardaCampos();
+    // Las fotos llegan por WhatsApp: se eligen de la galería (sin forzar la cámara).
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
+    inp.onchange = function () {
+      var fs = Array.prototype.slice.call(inp.files || [], 0, 12 - CX.fotos.length);
+      Promise.all(fs.map(function (f) { return procesarFoto(f, 'Proveedor externo'); })).then(function (bs) { CX.fotos = CX.fotos.concat(bs); render(); }).catch(function () { toast('No se pudo leer una foto.'); });
+    };
+    inp.click();
+  };
+  ACT.cxQuitar = function (d) { cxGuardaCampos(); CX.fotos.splice(+d.i, 1); render(); };
+  ACT.cxEnviar = function () {
+    cxGuardaCampos();
+    var err = document.getElementById('cxErr'); err.textContent = '';
+    if (!CX.fotos.length) { err.textContent = 'Sube al menos una foto.'; return; }
+    if (CX.costo === '' || isNaN(Number(CX.costo))) { err.textContent = 'Escribe el costo final (0 si no se le paga).'; return; }
+    var listo = ocupado('btnCx', 'Guardando…');
+    var archivos = CX.fotos.map(function (f, i) { return { campo: 'foto', blob: f, nombre: 'externo_' + String(i + 1).padStart(2, '0') + '.jpg' }; });
+    API.cierreExterno({ codigo: CX.codigo, costo_externo: Number(CX.costo), comentario: CX.comentario.trim(), cerrado_por: S.usuario.nombre || '', hora_fin: new Date().toISOString() }, archivos)
+      .then(function () { var c = CX.codigo; CX = null; delete S.cache[c]; toast('Servicio externo cerrado.'); ir('#/s/' + c); })
+      .catch(function (e) { listo(); err.textContent = motivoError(e); });
+  };
+
   // ---------- Editar servicio (solo coordinación) ----------
   var EQUIPOS = ['Limpi-Ar', 'Kaoba Team', 'Sanit Solutions'];
   function editable(sv) { return sv.estado === 'PROGRAMADO' || sv.estado === 'POR CONFIRMAR'; }
@@ -1222,30 +1332,44 @@
     cargando();
     API.servicio(codigo).then(function (sv) {
       if (!editable(sv)) { toast('Solo se editan servicios programados o por confirmar.'); return ir('#/s/' + codigo); }
-      S.edit = { codigo: codigo, orig: sv };
-      var eqs = EQUIPOS.indexOf(sv.equipo) < 0 && sv.equipo ? EQUIPOS.concat([sv.equipo]) : EQUIPOS;
-      pinta(top({ back: '#/s/' + codigo, sup: sv.codigo, titulo: 'Editar servicio' }) + avisos() +
+      S.edit = { codigo: codigo, orig: sv, equipo: sv.equipo, fechaISO: sv.fechaISO, inicio: sv.inicio, fin: sv.fin, nota: sv.nota || '' };
+      pintaEditar();
+    }).catch(error);
+  }
+  function edLee() {
+    var E = S.edit; if (!E) return;
+    [['eFecha', 'fechaISO'], ['eIni', 'inicio'], ['eFin', 'fin'], ['eNota', 'nota']].forEach(function (x) { var el = document.getElementById(x[0]); if (el) E[x[1]] = el.value; });
+  }
+  function pintaEditar() {
+    var E = S.edit, sv = E.orig, codigo = E.codigo;
+    pinta(top({ back: '#/s/' + codigo, sup: sv.codigo, titulo: 'Editar servicio' }) + avisos() +
         '<main style="padding-bottom:150px"><div class="head"><span class="lbl">' + esc(sv.tipo) + ' · Tamaño ' + esc(sv.tamano || '—') + '</span><h1 class="disp" style="font-size:30px;line-height:36px">' + esc(sv.propiedad) + '</h1></div>' +
         '<span class="muted">Hoy está ' + esc(fechaCorta(sv.fechaISO)) + ' · ' + esc(sv.inicio) + ' – ' + esc(sv.fin) + ' · ' + esc(nombreEquipo(sv.equipo)) + '. Al guardar, el equipo lo ve marcado como cambio en su plan' + (sv.fechaISO === hoy() ? ' y, como es para hoy, le llega aviso si no lo ve en 30 minutos' : '') + '.</span>' +
-        '<label class="f"><span class="lbl">Fecha</span><input class="fld" id="eFecha" type="date" min="' + hoy() + '" value="' + esc(sv.fechaISO) + '"></label>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label class="f"><span class="lbl">Inicio</span><input class="fld" id="eIni" type="time" step="900" value="' + esc(sv.inicio) + '"></label>' +
-        '<label class="f"><span class="lbl">Fin</span><input class="fld" id="eFin" type="time" step="900" value="' + esc(sv.fin) + '"></label></div>' +
-        '<label class="f"><span class="lbl">Equipo</span><select class="fld" id="eEq">' + eqs.map(function (e) { return '<option value="' + esc(e) + '"' + (e === sv.equipo ? ' selected' : '') + '>' + esc(nombreEquipo(e)) + '</option>'; }).join('') + '</select></label>' +
-        '<label class="f"><span class="lbl">Nota para el equipo (opcional)</span><textarea class="fld" id="eNota" placeholder="Ej. entrar por la puerta de servicio">' + esc(sv.nota || '') + '</textarea></label>' +
+        '<label class="f"><span class="lbl">Fecha</span><input class="fld" id="eFecha" type="date" min="' + hoy() + '" value="' + esc(E.fechaISO) + '"></label>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label class="f"><span class="lbl">Inicio</span><input class="fld" id="eIni" type="time" step="900" value="' + esc(E.inicio) + '"></label>' +
+        '<label class="f"><span class="lbl">Fin</span><input class="fld" id="eFin" type="time" step="900" value="' + esc(E.fin) + '"></label></div>' +
+        '<label class="f"><span class="lbl">Equipo</span><select class="fld" id="eEq" data-in="eEq">' + opcionesEquipo(E.equipo) + '</select></label>' +
+        (E.equipo === OTRO ? bloqueProveedor(provEstado('e'), 'e') : '') +
+        '<label class="f"><span class="lbl">Nota para el equipo (opcional)</span><textarea class="fld" id="eNota" placeholder="Ej. entrar por la puerta de servicio">' + esc(E.nota) + '</textarea></label>' +
         '<span class="muted" id="eErr" style="color:#9a4b33" role="alert"></span>' +
         '<button class="btn sec2" data-act="editCancelar" style="color:#9a4b33;border-color:#9a4b33">Cancelar este servicio</button>' +
         '</main><div class="foot"><button class="btn" id="btnGuardarEd" data-act="editGuardar">Guardar cambios</button><a class="btn sec2" href="#/s/' + esc(codigo) + '">Volver sin cambiar</a></div>');
-    }).catch(error);
   }
+  IN.eEq = function (d, el) { edLee(); var antes = S.edit.equipo; S.edit.equipo = el.value; if (antes === OTRO || el.value === OTRO) pintaEditar(); };
   ACT.editGuardar = function () {
     var E = S.edit; if (!E) return;
     var o = E.orig, f = document.getElementById('eFecha').value, i = document.getElementById('eIni').value, fi = document.getElementById('eFin').value,
-      eq = document.getElementById('eEq').value, nota = document.getElementById('eNota').value.trim(), err = document.getElementById('eErr');
+      eq = E.equipo, nota = document.getElementById('eNota').value.trim(), err = document.getElementById('eErr');
     err.textContent = '';
     if (!f || f < hoy()) { err.textContent = 'Elige una fecha de hoy en adelante.'; return; }
     if (aMin(i) == null || aMin(fi) == null || aMin(fi) <= aMin(i)) { err.textContent = 'La hora de fin tiene que ser después de la de inicio.'; return; }
     if (aMin(fi) > 21 * 60 && !E.tardeOk) { E.tardeOk = true; err.textContent = 'El fin queda a las ' + fi + ' (de noche). Si es correcto, toca Guardar otra vez; si querías de mañana, corrígelo.'; return; }
     var c = {};
+    if (eq === OTRO) {
+      var pv = provDatos(provEstado('e'));
+      if (typeof pv === 'string') { err.textContent = pv; return; }
+      Object.assign(c, pv); eq = pv.equipo; guardarProveedor({ nombre: pv.proveedor_nombre, modo: pv.proveedor_modo, telefono: pv.proveedor_telefono });
+    }
     if (f !== o.fechaISO) c.fechaISO = f;
     if (i !== o.inicio) c.inicio = i;
     if (fi !== o.fin) c.fin = fi;
@@ -1396,7 +1520,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v31';
+  var VERSION = 'v32';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {
@@ -1447,6 +1571,7 @@
     else if (p[1] === 'premios') vistaPremios();
     else if (p[1] === 'ganancias') vistaGanancias();
     else if (p[1] === 'inventario' && p[2]) vistaInventario(p[2]);
+    else if (p[1] === 'cierre-externo' && p[2]) vistaCierreExterno(p[2]);
     else vistaHoy();
     return new Promise(function (res) { setTimeout(res, 350); });
   }

@@ -406,6 +406,9 @@
     cierre: function (campos, archivos) {
       return encolar('cierre-servicio', campos, archivos);
     },
+    cierreExterno: function (campos, archivos) {
+      return encolar('cierre-externo', campos, archivos);
+    },
     inventario: function (campos, archivos) {
       return encolar('inventario', campos, archivos);
     },

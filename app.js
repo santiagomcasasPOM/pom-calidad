@@ -697,14 +697,14 @@
     'Limpi-Ar': {
       semana: { rango: 'vie 18 al jue 24', hallazgos: 6, dias: 3, racha: 1, semanas: 0, inventarios: 1, danos: 1, enCamino: 360, embudo: [15, 7, 5, 6] },
       mes: { rango: 'diciembre', hallazgos: 22, dias: 11, racha: 3, semanas: 2, inventarios: 4, danos: 3, enCamino: 1240, embudo: [58, 21, 14, 22] },
-      hoy: 4, rachaDias: 0, semanaServ: 18,
+      hoy: 3, rachaDias: 0, semanaServ: 18,
       ultimos: [['+$500', 'Racha de fuego: 3 días con 5 o más', 'hoy'], ['+$150', 'Día fuerte: 6 servicios', 'hoy'], ['+$300', 'Inventario completo', 'Wayak - B1 · dom 20'], ['+$100', 'Daño de huésped cobrado', 'Luum Zama PH 12 · sáb 19'], ['+$20', 'Foco de terraza fundido', 'Edena 75 · vie 18']],
       insignias: { sinCorrecciones: true, impecable: true }
     },
     'Kaoba Team': {
       semana: { rango: 'vie 18 al jue 24', hallazgos: 3, dias: 1, racha: 0, semanas: 0, inventarios: 1, danos: 1, enCamino: 180, embudo: [8, 4, 3, 3] },
-      mes: { rango: 'diciembre', hallazgos: 11, dias: 5, racha: 1, semanas: 1, inventarios: 2, danos: 2, enCamino: 560, embudo: [29, 10, 7, 11] },
-      hoy: 3, rachaDias: 1, semanaServ: 12,
+      mes: { rango: 'diciembre', hallazgos: 18, dias: 4, racha: 1, semanas: 0, inventarios: 3, danos: 3, enCamino: 560, embudo: [29, 10, 7, 11] },
+      hoy: 2, rachaDias: 0, semanaServ: 9,
       ultimos: [['+$300', 'Inventario completo', 'Kaoba 503 · hoy'], ['+$150', 'Día fuerte: 5 servicios', 'dom 20'], ['+$100', 'Daño de huésped cobrado', 'Kaoba 202 · sáb 19'], ['+$20', 'Secadora con ruido', 'Kaoba 203 · sáb 19']],
       insignias: { sinCorrecciones: true, impecable: false }
     }
@@ -792,116 +792,157 @@
   ACT.premiosPeriodo = function (d) { PREMIOS_PERIODO = d.v; render(); };
 
   // ---------- Ganancias (VISTA PREVIA: solo coordinación, datos de ejemplo) ----------
-  // Une Mi pago + Premios + proyección en una sola sección. Cuando se active, reemplaza "Mi pago"
-  // y solo la ven equipos con Ver pagos = Sí (nunca Sofía Valverdi). El equipo ve solo lo que cobra, nunca el precio al cliente.
+  // Une Mi pago + Premios + proyección. Inspirada en el patrón de las apps de servicios (barras por día, recibo, retos, billetera).
+  // Cuando se active reemplaza "Mi pago"; solo equipos con Ver pagos = Sí (nunca Sofía Valverdi). El equipo ve solo lo que cobra.
   var GANANCIAS_EJEMPLO = {
     'Limpi-Ar': {
-      semana: { rango: 'vie 18 al jue 24', servicios: 18, valor: 11400, dias: 6, reembolsos: 640, vsAnterior: 12,
-        programados: 7, valorProgramado: 4600, cobra: 'viernes 25' },
-      mes: { rango: 'diciembre', servicios: 64, valor: 40800, dias: 24, reembolsos: 2150, vsAnterior: 9,
-        programados: 21, valorProgramado: 13500, cobra: 'fin de mes' },
-      pagado: 27300,
-      historial: [['Semana 11 al 17 dic', 'Pagado vie 18', 10950], ['Semana 4 al 10 dic', 'Pagado vie 11', 9800], ['Semana 27 nov al 3 dic', 'Pagado vie 4', 6550]]
+      vsAnterior: 8, reembolsos: 640, cobro: 'viernes 25',
+      // [día, fecha, servicios, valor, premios, programado(servicios), programado(valor)]
+      dias: [['Vie', '18', 5, 3150, 190], ['Sáb', '19', 5, 3300, 270], ['Dom', '20', 5, 3100, 670], ['Lun', '21', 3, 1850, 340, 'hoy'], ['Mar', '22', 0, 0, 0, null, 3, 2000], ['Mié', '23', 0, 0, 0, null, 3, 1900], ['Jue', '24', 0, 0, 0, null, 1, 700]],
+      detalle: {
+        '18': [['Wayak - Villa Yikal (1)', 'Check-out', 700], ['Luum Zama - 777 - PH 11', 'Check-out', 650], ['Edena 75', 'Refresh', 500], ['Central Park Lagunas A115', 'Check-in', 600], ['Xalet PH B-401', 'Check-out', 700], ['Premio', 'Día fuerte', 150, 1], ['Premio', '2 hallazgos cobrados', 40, 1]],
+        '19': [['Luum Zama - 777 - PH 12', 'Check-out + Check-in', 900], ['Wayak - Master Garden', 'Check-out', 700], ['Paramar Black - 12', 'Refresh', 500], ['Zama 120 - 2', 'Check-in', 600], ['Manor B302', 'Refresh', 600], ['Premio', 'Día fuerte', 150, 1], ['Premio', 'Daño de huésped cobrado', 100, 1], ['Premio', 'Hallazgo cobrado', 20, 1]],
+        '20': [['Wayak - B1', 'Check-in', 600], ['Luum Zama - 777 - PH 12', 'Check-in', 600], ['Paramar Black - 12', 'Check-in', 600], ['Wayak - Villa Sa’am (2)', 'Profunda', 800], ['Kune - Unidad 211', 'Refresh', 500], ['Premio', 'Racha de fuego', 500, 1], ['Premio', 'Día fuerte', 150, 1], ['Premio', 'Hallazgo cobrado', 20, 1]],
+        '21': [['Central Park Lagunas D309', 'Check-out + Check-in', 900], ['Wayak - Villa Sa’am (2)', 'Check-in', 500], ['Mistiq Gardens - 023', 'Refresh', 450], ['Premio', 'Inventario Wayak - B1', 300, 1], ['Premio', '2 hallazgos cobrados', 40, 1]]
+      },
+      semanas: [['27 nov – 3 dic', 12, 7200, 1100, 'Pagado vie 4'], ['4 – 10 dic', 21, 12600, 1400, 'Pagado vie 11'], ['11 – 17 dic', 22, 13400, 1920, 'Pagado vie 18'], ['18 – 24 dic', 18, 11400, 1470, 'en curso', 7, 4600], ['25 – 31 dic', 0, 0, 0, 'programada', 19, 11900]]
     },
     'Kaoba Team': {
-      semana: { rango: 'vie 18 al jue 24', servicios: 9, valor: 5850, dias: 5, reembolsos: 280, vsAnterior: 6,
-        programados: 4, valorProgramado: 2600, cobra: 'viernes 25' },
-      mes: { rango: 'diciembre', servicios: 33, valor: 21450, dias: 22, reembolsos: 900, vsAnterior: 4,
-        programados: 12, valorProgramado: 7800, cobra: 'fin de mes' },
-      pagado: 14200,
-      historial: [['Semana 11 al 17 dic', 'Pagado vie 18', 5600], ['Semana 4 al 10 dic', 'Pagado vie 11', 5150], ['Semana 27 nov al 3 dic', 'Pagado vie 4', 3450]]
+      vsAnterior: 5, reembolsos: 280, cobro: 'viernes 25',
+      dias: [['Vie', '18', 5, 3250, 170], ['Sáb', '19', 2, 1300, 120], ['Dom', '20', 0, 0, 0], ['Lun', '21', 2, 1300, 320, 'hoy'], ['Mar', '22', 0, 0, 0, null, 2, 1300], ['Mié', '23', 0, 0, 0, null, 1, 650], ['Jue', '24', 0, 0, 0, null, 1, 650]],
+      detalle: {
+        '18': [['Kaoba 202 - Bahía Tankah', 'Check-out', 650], ['Kaoba 203 - Bahía Tankah', 'Check-out', 650], ['Kaoba 503 - Bahía Tankah', 'Refresh', 650], ['Kaoba 202 - Bahía Tankah', 'Check-in', 650], ['Kaoba 203 - Bahía Tankah', 'Check-in', 650], ['Premio', 'Día fuerte', 150, 1], ['Premio', 'Hallazgo cobrado', 20, 1]],
+        '19': [['Kaoba 503 - Bahía Tankah', 'Check-out', 650], ['Kaoba 202 - Bahía Tankah', 'Refresh', 650], ['Premio', 'Daño de huésped cobrado', 100, 1], ['Premio', 'Hallazgo cobrado', 20, 1]],
+        '20': [],
+        '21': [['Kaoba 503 - Bahía Tankah', 'Check-in', 650], ['Kaoba 203 - Bahía Tankah', 'Check-out', 650], ['Premio', 'Inventario Kaoba 503', 300, 1], ['Premio', 'Hallazgo cobrado', 20, 1]]
+      },
+      semanas: [['27 nov – 3 dic', 6, 3600, 400, 'Pagado vie 4'], ['4 – 10 dic', 10, 6500, 700, 'Pagado vie 11'], ['11 – 17 dic', 11, 7100, 950, 'Pagado vie 18'], ['18 – 24 dic', 9, 5850, 610, 'en curso', 4, 2600], ['25 – 31 dic', 0, 0, 0, 'programada', 10, 6500]]
     }
   };
   function premiosDe(per) {
     var R = PREMIOS_REGLAS;
     return [
-      { icon: 'lupa', nombre: 'Ojo de mantenimiento', regla: 'Hallazgo que se arregla y se cobra', monto: R.hallazgo, n: per.hallazgos },
-      { icon: 'rayo', nombre: 'Día fuerte', regla: R.diaFuerte.min + ' servicios en un día', monto: R.diaFuerte.monto, n: per.dias },
-      { icon: 'llama', nombre: 'Racha de fuego', regla: R.racha.dias + ' días seguidos con ' + R.racha.min, monto: R.racha.monto, n: per.racha },
-      { icon: 'cal', nombre: 'Semana completa', regla: R.semana.min + ' servicios vie a jue', monto: R.semana.monto, n: per.semanas },
-      { icon: 'caja', nombre: 'Inventario', regla: 'Inventario de una propiedad', monto: R.inventario, n: per.inventarios },
-      { icon: 'escudo', nombre: 'Guardiana', regla: 'Daño de huésped cobrado', monto: R.danoCobrado, n: per.danos }
+      { icon: 'lupa', nombre: 'Ojo de mantenimiento', monto: R.hallazgo, n: per.hallazgos },
+      { icon: 'rayo', nombre: 'Día fuerte', monto: R.diaFuerte.monto, n: per.dias },
+      { icon: 'llama', nombre: 'Racha de fuego', monto: R.racha.monto, n: per.racha },
+      { icon: 'cal', nombre: 'Semana completa', monto: R.semana.monto, n: per.semanas },
+      { icon: 'caja', nombre: 'Inventario', monto: R.inventario, n: per.inventarios },
+      { icon: 'escudo', nombre: 'Guardiana', monto: R.danoCobrado, n: per.danos }
     ];
   }
-  var GAN_PERIODO = 'semana';
+  var GAN_PERIODO = 'semana', GAN_SEL = null;
   function vistaGanancias() {
     if (!esCoord()) return ir('#/hoy');
-    var eq = PREMIOS_EQUIPO, g = GANANCIAS_EJEMPLO[eq], pd = PREMIOS_EJEMPLO[eq], R = PREMIOS_REGLAS;
-    var sem = GAN_PERIODO === 'semana', gp = g[GAN_PERIODO], pp = pd[GAN_PERIODO];
+    var eq = PREMIOS_EQUIPO, g = GANANCIAS_EJEMPLO[eq], pd = PREMIOS_EJEMPLO[eq], R = PREMIOS_REGLAS, sem = GAN_PERIODO === 'semana';
     var $ = function (n) { return '$' + Math.round(n).toLocaleString('es-MX'); };
-    var lista = premiosDe(pp), premios = lista.reduce(function (t, x) { return t + x.n * x.monto; }, 0);
-    var total = gp.valor + premios;
-    var proyectado = total + gp.valorProgramado;
-    var pctGanado = Math.round(total / proyectado * 100);
-    // Encabezado: contador general
-    var seg = '<div style="display:grid;grid-template-columns:1fr 1fr;border:1px solid rgba(250,248,243,.25);border-radius:999px;padding:3px;gap:3px">' +
-      [['semana', 'Esta semana'], ['mes', 'Este mes']].map(function (x) { var on = GAN_PERIODO === x[0]; return '<button data-act="ganPeriodo" data-v="' + x[0] + '" style="border:0;border-radius:999px;padding:7px 0;font-size:13px;' + (on ? 'background:var(--laton);color:var(--tinta);font-weight:500' : 'background:none;color:var(--sobre)') + '">' + x[1] + '</button>'; }).join('') + '</div>';
-    var split = function (lbl, v, color) { return '<div style="display:flex;flex-direction:column;gap:2px;align-items:center"><span style="font-size:20px;font-weight:300;font-variant-numeric:tabular-nums;color:' + color + '">' + $(v) + '</span><span style="font-size:12px;opacity:.75">' + lbl + '</span></div>'; };
-    var hero = '<div style="background:var(--tinta);color:var(--sobre);padding:18px 18px 20px;display:flex;flex-direction:column;gap:14px;border-bottom:2px solid var(--laton)">' + seg +
-      '<div style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0 0"><span style="font-size:13px;opacity:.75">Ganaste ' + (sem ? 'esta semana' : 'en ' + esc(gp.rango)) + '</span>' +
-      '<b id="ganTotal" data-v="' + total + '" style="font-size:52px;line-height:58px;font-weight:300;font-variant-numeric:tabular-nums;letter-spacing:-1px">$0</b>' +
-      '<span style="font-size:13px;color:var(--laton)">▲ ' + gp.vsAnterior + '% vs ' + (sem ? 'la semana pasada' : 'el mes pasado') + '</span></div>' +
-      '<div style="display:grid;grid-template-columns:1fr 1px 1fr;align-items:center;border-top:1px solid rgba(250,248,243,.18);padding-top:12px">' + split(gp.servicios + ' servicios', gp.valor, 'var(--sobre)') + '<span style="height:32px;background:rgba(250,248,243,.18)"></span>' + split('Premios', premios, 'var(--laton)') + '</div></div>';
-    // Indicadores económicos
-    var kpi = function (v, l) { return '<div><b>' + v + '</b><span>' + l + '</span></div>'; };
-    var kpis = '<section class="sec"><span class="lbl">Tus números · ' + esc(gp.rango) + '</span><div class="kpis" style="grid-template-columns:1fr 1fr">' +
-      kpi(gp.servicios, 'Servicios terminados') + kpi($(gp.valor / gp.servicios), 'Promedio por servicio') +
-      kpi($(total / gp.dias), 'Promedio por día trabajado') + kpi(Math.round(premios / total * 100) + '%', 'De tus ganancias son premios') + '</div></section>';
-    // Proyección
-    var proy = '<section class="sec"><span class="lbl">Proyección</span><div class="card" style="gap:10px">' +
-      '<span style="font-size:16px;line-height:22px">Si terminas lo programado, cierras ' + (sem ? 'la semana' : 'el mes') + ' en <b style="font-weight:500;color:var(--cenote-osc)">' + $(proyectado) + '</b></span>' +
-      '<div style="height:12px;background:var(--caliza);border-radius:6px;overflow:hidden;display:flex"><div style="width:' + pctGanado + '%;background:var(--cenote)"></div><div style="flex:1;background:repeating-linear-gradient(135deg,var(--cenote-t) 0 6px,var(--caliza) 6px 12px)"></div></div>' +
-      '<div class="row"><span class="muted" style="font-size:13px">Ganado ' + $(total) + '</span><span class="muted" style="font-size:13px">' + gp.programados + ' servicios por hacer · ' + $(gp.valorProgramado) + '</span></div>' +
-      '<span class="muted" style="font-size:12px">Puede cambiar si se mueven o cancelan servicios. Los premios en camino (' + $(pp.enCamino) + ') no están sumados: se pagan cuando se cobran.</span></div></section>';
-    // Estado de cuenta
-    var aCobrar = g.semana.valor + premiosDe(pd.semana).reduce(function (t, x) { return t + x.n * x.monto; }, 0) + g.semana.reembolsos;
-    var fila = function (a, b, v, fuerte) { return '<div class="row"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;' + (fuerte ? 'font-weight:500' : '') + '">' + a + '</span>' + (b ? '<span class="muted" style="font-size:12px">' + b + '</span>' : '') + '</div><span style="font-variant-numeric:tabular-nums;' + (fuerte ? 'font-size:17px;color:var(--cenote-osc)' : 'font-size:14px') + '">' + v + '</span></div>'; };
-    var cuenta = '<section class="sec"><span class="lbl">Estado de cuenta a la fecha</span><div class="list">' +
-      fila('A cobrar el viernes 25', 'Servicios, premios y reembolsos de esta semana', $(aCobrar), true) +
-      fila('Servicios de la semana', g.semana.servicios + ' terminados', $(g.semana.valor)) +
-      fila('Premios de la semana', 'Ya cobrados al propietario o al huésped', $(aCobrar - g.semana.valor - g.semana.reembolsos)) +
-      fila('Reembolsos de compras', 'Tickets aprobados', $(g.semana.reembolsos)) +
-      fila('Pagado en diciembre', 'Liquidaciones de viernes anteriores', $(g.pagado)) + '</div>' +
-      '<div class="list">' + g.historial.map(function (h) { return '<div class="row"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px">' + h[0] + '</span><span class="muted" style="font-size:12px">' + h[1] + ' · PDF</span></div><span style="font-size:14px;font-variant-numeric:tabular-nums">' + $(h[2]) + '</span></div>'; }).join('') + '</div></section>';
-    // Premios (compacto)
-    var metas = [
-      { falta: R.diaFuerte.min - pd.hoy, hecho: pd.hoy, de: R.diaFuerte.min, txt: 'servicios hoy', premio: R.diaFuerte.monto, nombre: 'Día fuerte' },
-      { falta: R.semana.min - pd.semanaServ, hecho: pd.semanaServ, de: R.semana.min, txt: 'servicios esta semana', premio: R.semana.monto, nombre: 'Semana completa' },
-      { falta: R.racha.dias - pd.rachaDias, hecho: pd.rachaDias, de: R.racha.dias, txt: 'días de racha', premio: R.racha.monto, nombre: 'Racha de fuego' }
-    ].filter(function (m) { return m.falta > 0; }).sort(function (a, b) { return a.falta / a.de - b.falta / b.de; });
-    var m = metas[0];
-    var metaH = m ? '<div class="card" style="border:1px solid var(--cenote);gap:8px"><div class="row"><span class="lbl" style="color:var(--cenote-osc)">Tu próxima meta</span><span style="font-size:15px;color:var(--cenote-osc);font-weight:500">+' + $(m.premio) + '</span></div>' +
-      '<span style="font-size:17px;line-height:23px">' + (m.falta === 1 ? 'Te falta 1' : 'Te faltan ' + m.falta) + ' para <b style="font-weight:500">' + m.nombre + '</b></span>' +
-      '<div style="height:10px;background:var(--caliza);border-radius:5px;overflow:hidden"><div style="height:100%;width:' + Math.round(m.hecho / m.de * 100) + '%;background:var(--cenote);border-radius:5px"></div></div>' +
-      '<span class="muted" style="font-size:13px">' + m.hecho + ' de ' + m.de + ' ' + m.txt + '</span></div>' : '';
-    var medallas = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">' + lista.map(function (x) {
-      var on = x.n > 0;
-      return '<div class="card" style="align-items:center;text-align:center;gap:4px;padding:12px 6px;' + (on ? 'border-top:2px solid var(--laton)' : 'opacity:.6') + '">' +
-        '<span style="position:relative;width:46px;height:46px;border-radius:999px;display:flex;align-items:center;justify-content:center;' + (on ? 'background:var(--laton);color:var(--tinta)' : 'background:var(--caliza);color:var(--suave)') + '">' + PICON[x.icon] +
-        (on ? '<b style="position:absolute;right:-8px;top:-6px;background:var(--tinta);color:var(--sobre);font-size:11px;font-weight:500;border-radius:999px;padding:1px 6px">×' + x.n + '</b>' : '') + '</span>' +
-        '<span style="font-size:12px;font-weight:500;line-height:15px">' + x.nombre + '</span>' +
-        '<span style="font-size:13px;font-variant-numeric:tabular-nums;color:' + (on ? 'var(--cenote-osc)' : 'var(--suave)') + '">' + (on ? $(x.n * x.monto) : '+' + $(x.monto)) + '</span></div>';
-    }).join('') + '</div>';
-    var pasos = ['Reportados', 'En aprobación', 'Programados', 'Cobrados'];
-    var track = '<div class="card" style="gap:12px"><div class="row"><span style="font-size:14px;font-weight:500">Tus hallazgos</span><span class="muted" style="font-size:12px">' + $(R.hallazgo) + ' c/u al cobrarse</span></div>' +
-      '<div style="display:grid;grid-template-columns:repeat(4,1fr);position:relative"><div style="position:absolute;left:12.5%;right:12.5%;top:17px;height:2px;background:var(--piedra)"></div>' +
-      pp.embudo.map(function (n, i) { var fin = i === 3; return '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;position:relative"><span style="width:36px;height:36px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:15px;' + (fin ? 'background:var(--laton);color:var(--tinta)' : 'background:var(--sascab);border:1.5px solid var(--cenote);color:var(--cenote-osc)') + '">' + n + '</span><span style="font-size:11px;line-height:14px;text-align:center;color:var(--suave)">' + pasos[i] + '</span></div>'; }).join('') + '</div></div>';
-    var premiosH = '<section class="sec"><div class="row"><span class="lbl">Premios ' + (sem ? 'de la semana' : 'del mes') + ' · ' + $(premios) + '</span><span class="muted" style="font-size:12px">+' + $(pp.enCamino) + ' en camino</span></div>' + metaH + medallas + track + '</section>';
+    // ----- Totales del período
+    var barras, total, servicios, valor, premios, proy, rango, diasTrab;
+    if (sem) {
+      barras = g.dias.map(function (d) { return { k: d[1], top: d[0], bot: d[1], serv: d[2], val: d[3], pre: d[4], hoy: d[5] === 'hoy', progN: d[6] || 0, progV: d[7] || 0 }; });
+      rango = '18 – 24 dic';
+    } else {
+      barras = g.semanas.map(function (w, i) { return { k: 'w' + i, top: 'Sem ' + (i + 1), bot: w[0].replace(' dic', '').replace(' nov', ''), serv: w[1], val: w[2], pre: w[3], hoy: w[4] === 'en curso', progN: w[5] || 0, progV: w[6] || 0, estado: w[4] }; });
+      rango = 'Diciembre 2026';
+    }
+    servicios = barras.reduce(function (t, b) { return t + b.serv; }, 0);
+    valor = barras.reduce(function (t, b) { return t + b.val; }, 0);
+    premios = barras.reduce(function (t, b) { return t + b.pre; }, 0);
+    proy = barras.reduce(function (t, b) { return t + b.progV; }, 0);
+    total = valor + premios;
+    diasTrab = sem ? barras.filter(function (b) { return b.serv > 0; }).length : 0;
+    if (!GAN_SEL || !barras.some(function (b) { return b.k === GAN_SEL; })) GAN_SEL = (barras.filter(function (b) { return b.hoy; })[0] || barras[0]).k;
+    var sel = barras.filter(function (b) { return b.k === GAN_SEL; })[0];
+    // ----- Gráfico de barras (servicios + premios; lo programado con rayas)
+    var max = Math.max.apply(null, barras.map(function (b) { return b.val + b.pre + b.progV; })) || 1;
+    var chart = '<div style="display:grid;grid-template-columns:repeat(' + barras.length + ',1fr);gap:6px;align-items:end;padding-top:6px">' + barras.map(function (b) {
+      var h = function (v) { return Math.round(v / max * 118); };
+      var on = b.k === GAN_SEL;
+      var col = '<div style="display:flex;flex-direction:column;justify-content:flex-end;height:118px;width:100%;max-width:34px;margin:0 auto">' +
+        (b.progV ? '<div style="height:' + h(b.progV) + 'px;border:1px dashed rgba(250,248,243,.55);border-bottom:0;background:repeating-linear-gradient(135deg,rgba(250,248,243,.10) 0 4px,transparent 4px 8px)"></div>' : '') +
+        (b.pre ? '<div style="height:' + h(b.pre) + 'px;background:var(--laton)"></div>' : '') +
+        (b.val ? '<div style="height:' + h(b.val) + 'px;background:' + (on ? 'var(--sobre)' : 'rgba(250,248,243,.62)') + '"></div>' : '') +
+        (!b.val && !b.pre && !b.progV ? '<div style="height:3px;background:rgba(250,248,243,.25)"></div>' : '') + '</div>';
+      return '<button data-act="ganSel" data-v="' + b.k + '" style="background:none;border:0;padding:0;color:var(--sobre);display:flex;flex-direction:column;align-items:center;gap:5px">' + col +
+        '<span style="font-size:11px;line-height:13px;' + (on ? 'font-weight:600' : 'opacity:.7') + '">' + b.top + '</span>' +
+        '<span style="font-size:11px;line-height:13px;width:26px;height:18px;display:flex;align-items:center;justify-content:center;border-radius:999px;' + (on ? 'background:var(--laton);color:var(--tinta);font-weight:600' : (b.hoy ? 'border:1px solid var(--laton)' : 'opacity:.7')) + '">' + (sem ? b.bot : (b.hoy ? '•' : '')) + '</span></button>';
+    }).join('') + '</div>' +
+      '<div style="display:flex;gap:14px;justify-content:center;font-size:11px;opacity:.85;margin-top:4px"><span><i style="display:inline-block;width:9px;height:9px;background:var(--sobre);margin-right:5px"></i>Servicios</span><span><i style="display:inline-block;width:9px;height:9px;background:var(--laton);margin-right:5px"></i>Premios</span><span><i style="display:inline-block;width:9px;height:9px;border:1px dashed var(--sobre);margin-right:5px"></i>Programado</span></div>';
+    var tabsPer = '<div style="display:grid;grid-template-columns:1fr 1fr">' + [['semana', 'Semana'], ['mes', 'Mes']].map(function (x) { var on = GAN_PERIODO === x[0]; return '<button data-act="ganPeriodo" data-v="' + x[0] + '" style="background:none;border:0;border-bottom:2px solid ' + (on ? 'var(--laton)' : 'rgba(250,248,243,.15)') + ';color:var(--sobre);padding:10px 0;font-size:14px;' + (on ? 'font-weight:600' : 'opacity:.7') + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    var hero = '<div style="background:var(--tinta);color:var(--sobre);padding:0 16px 16px;display:flex;flex-direction:column;gap:12px">' + tabsPer +
+      '<div style="display:flex;flex-direction:column;align-items:center;gap:0"><span style="font-size:13px;opacity:.75">' + rango + '</span>' +
+      '<b id="ganTotal" data-v="' + total + '" style="font-size:48px;line-height:56px;font-weight:300;font-variant-numeric:tabular-nums;letter-spacing:-1px">$0</b>' +
+      '<span style="font-size:12px;color:var(--laton)">▲ ' + g.vsAnterior + '% vs ' + (sem ? 'la semana pasada a esta altura' : 'noviembre') + '</span></div>' + chart +
+      '<div style="display:flex;justify-content:space-between;font-size:13px;border-top:1px solid rgba(250,248,243,.15);padding-top:10px"><span style="opacity:.8">Proyectado ' + (sem ? 'al jueves 24' : 'al 31 de diciembre') + '</span><b style="font-weight:500">' + $(total + proy) + '</b></div></div>';
+    // ----- Detalle del día (o semana) tocado
+    var det = '';
+    if (sem) {
+      var items = g.detalle[sel.k];
+      var nombreDia = { Vie: 'Viernes', 'Sáb': 'Sábado', Dom: 'Domingo', Lun: 'Lunes', Mar: 'Martes', 'Mié': 'Miércoles', Jue: 'Jueves' }[sel.top] + ' ' + sel.bot;
+      det = '<section class="sec"><div class="row"><span class="lbl">' + nombreDia + (sel.hoy ? ' · hoy' : '') + '</span><b style="font-weight:500;font-variant-numeric:tabular-nums">' + $(sel.val + sel.pre) + '</b></div>' +
+        (items === undefined ? '<div class="card"><span style="font-size:14px">' + sel.progN + ' servicio' + (sel.progN === 1 ? '' : 's') + ' programado' + (sel.progN === 1 ? '' : 's') + '</span><span class="muted" style="font-size:13px">Si los terminas, sumas ' + $(sel.progV) + '.</span></div>'
+          : (items.length ? '<div class="list">' + items.map(function (x) { var pr = x[3]; return '<div class="row"><div style="display:flex;align-items:center;gap:10px;min-width:0">' + (pr ? '<span style="width:26px;height:26px;border-radius:999px;background:var(--laton);color:var(--tinta);display:flex;align-items:center;justify-content:center;flex:none;transform:scale(.8)">' + PICON.estrella + '</span>' : '<span style="width:26px;height:26px;border-radius:999px;background:var(--cenote-t);color:var(--cenote-osc);display:flex;align-items:center;justify-content:center;flex:none;font-size:12px">✓</span>') + '<div style="display:flex;flex-direction:column;min-width:0"><span style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(pr ? x[1] : x[0]) + '</span><span class="muted" style="font-size:12px">' + esc(pr ? 'Premio' : x[1]) + '</span></div></div><span style="font-variant-numeric:tabular-nums;' + (pr ? 'color:var(--cenote-osc)' : '') + '">' + (pr ? '+' : '') + $(x[2]) + '</span></div>'; }).join('') + '</div>' : '<div class="card"><span class="muted">Día libre.</span></div>')) + '</section>';
+    } else {
+      det = '<section class="sec"><div class="row"><span class="lbl">Semana ' + sel.bot + ' dic</span><b style="font-weight:500">' + $(sel.val + sel.pre) + '</b></div><div class="list">' +
+        '<div class="row"><span style="font-size:14px">' + sel.serv + ' servicios</span><span>' + $(sel.val) + '</span></div><div class="row"><span style="font-size:14px">Premios</span><span style="color:var(--cenote-osc)">+' + $(sel.pre) + '</span></div>' +
+        (sel.progV ? '<div class="row"><span style="font-size:14px">' + sel.progN + ' servicios programados</span><span class="muted">' + $(sel.progV) + '</span></div>' : '') +
+        '<div class="row"><span class="muted" style="font-size:13px">' + esc(sel.estado) + '</span><span class="muted" style="font-size:13px">' + (sel.estado.indexOf('Pagado') === 0 ? 'Ver PDF →' : '') + '</span></div></div></section>';
+    }
+    // ----- Recibo del período
+    var reemb = sem ? g.reembolsos : g.reembolsos;
+    var linea = function (a, v, extra) { return '<div class="row" style="' + (extra || '') + '"><span style="font-size:14px">' + a + '</span><span style="font-size:14px;font-variant-numeric:tabular-nums">' + v + '</span></div>'; };
+    var recibo = '<section class="sec"><span class="lbl">Resumen ' + (sem ? 'de la semana' : 'del mes') + '</span><div class="card" style="gap:10px">' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' + [servicios + ' servicios', sem ? diasTrab + ' días trabajados' : '4 semanas', $(valor / Math.max(1, servicios)) + ' por servicio', Math.round(premios / Math.max(1, total) * 100) + '% en premios'].map(function (c) { return '<span class="tag">' + c + '</span>'; }).join('') + '</div>' +
+      linea('Servicios terminados', $(valor)) + linea('Premios', '+' + $(premios), 'color:var(--cenote-osc)') +
+      linea('<b style="font-weight:500">Ganancias</b>', '<b style="font-weight:500">' + $(total) + '</b>', 'border-top:1px solid var(--piedra);padding-top:8px') + '</div></section>';
+    // ----- Retos (anillos de progreso)
+    function anillo(hecho, de, icon) {
+      var r = 22, c = 2 * Math.PI * r, k = Math.max(0, Math.min(1, hecho / de)), lleno = k >= 1;
+      return '<span style="position:relative;width:56px;height:56px;display:inline-flex;align-items:center;justify-content:center;color:' + (lleno ? 'var(--laton)' : 'var(--cenote-osc)') + '"><svg width="56" height="56" viewBox="0 0 56 56" style="position:absolute;inset:0;transform:rotate(-90deg)"><circle cx="28" cy="28" r="' + r + '" fill="none" stroke="var(--caliza)" stroke-width="5"/><circle cx="28" cy="28" r="' + r + '" fill="none" stroke="' + (lleno ? 'var(--laton)' : 'var(--cenote)') + '" stroke-width="5" stroke-linecap="round" stroke-dasharray="' + (c * k).toFixed(1) + ' ' + c.toFixed(1) + '"/></svg>' + PICON[icon] + '</span>';
+    }
+    var retos = [
+      ['rayo', 'Día fuerte', pd.hoy, R.diaFuerte.min, 'servicios hoy', R.diaFuerte.monto],
+      ['cal', 'Semana completa', pd.semanaServ, R.semana.min, 'servicios esta semana', R.semana.monto],
+      ['llama', 'Racha de fuego', pd.rachaDias, R.racha.dias, 'días con 5 o más', R.racha.monto],
+      ['lupa', 'Ojo de mantenimiento', pd.semana.embudo[3], pd.semana.embudo[0], 'hallazgos cobrados', R.hallazgo]
+    ];
+    var retosH = '<section class="sec"><div class="row"><span class="lbl">Retos activos</span><a href="#/premios" class="muted" style="font-size:12px">Ver todos →</a></div>' +
+      '<div style="display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory">' + retos.map(function (r) {
+        var falta = Math.max(0, r[3] - r[2]);
+        return '<div class="card" style="width:156px;min-width:156px;flex:none;scroll-snap-align:start;align-items:flex-start;gap:6px">' + anillo(r[2], r[3], r[0]) +
+          '<span style="font-size:14px;font-weight:500">' + r[1] + '</span><span class="muted" style="font-size:12px">' + r[2] + ' de ' + r[3] + ' ' + r[4] + '</span>' +
+          '<span style="font-size:13px;color:var(--cenote-osc)">' + (r[1] === 'Ojo de mantenimiento' ? '+' + $(r[5]) + ' c/u' : (falta ? 'Faltan ' + falta + ' · +' + $(r[5]) : 'Logrado · +' + $(r[5]))) + '</span></div>';
+      }).join('') + '</div></section>';
+    // ----- Billetera / estado de cuenta
+    var w = g.semanas, actual = w[3], aCobrar = actual[2] + actual[3] + g.reembolsos;
+    var mov = [
+      ['lun 21', 'Servicios y premios del día', g.dias[3][3] + g.dias[3][4]],
+      ['dom 20', 'Servicios y premios del día', g.dias[2][3] + g.dias[2][4]],
+      ['sáb 19', 'Servicios y premios del día', g.dias[1][3] + g.dias[1][4]],
+      ['sáb 19', 'Reembolso ticket de compra', g.reembolsos],
+      ['vie 18', 'Servicios y premios del día', g.dias[0][3] + g.dias[0][4]],
+      ['vie 18', 'Pago recibido · semana 11 – 17 dic', -(w[2][2] + w[2][3])]
+    ].filter(function (m) { return m[2] !== 0; });
+    var saldo = aCobrar, filas = mov.map(function (m) { var h = '<div style="display:grid;grid-template-columns:1fr auto;gap:2px 10px"><span style="font-size:14px">' + m[1] + '</span><span style="font-size:14px;font-variant-numeric:tabular-nums;' + (m[2] < 0 ? '' : 'color:var(--cenote-osc)') + '">' + (m[2] < 0 ? '−' + $(-m[2]) : '+' + $(m[2])) + '</span><span class="muted" style="font-size:12px">' + m[0] + '</span><span class="muted" style="font-size:12px;text-align:right;font-variant-numeric:tabular-nums">Saldo ' + $(saldo) + '</span></div>'; saldo -= m[2]; return h; }).join('');
+    var billetera = '<section class="sec"><span class="lbl">Estado de cuenta</span>' +
+      '<div class="card" style="border-top:2px solid var(--cenote);gap:4px"><span class="muted" style="font-size:13px">Saldo a cobrar</span><span style="font-size:34px;line-height:40px;font-weight:300;font-variant-numeric:tabular-nums">' + $(aCobrar) + '</span>' +
+      '<span style="font-size:13px">Se paga el <b style="font-weight:500">' + g.cobro + '</b> por transferencia al equipo</span></div>' +
+      '<div class="list">' + filas + '</div>' +
+      '<span class="lbl" style="margin-top:8px">Pagos anteriores</span><div class="list">' + w.slice(0, 3).reverse().map(function (x) { return '<div class="row"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px">Semana ' + x[0] + '</span><span class="muted" style="font-size:12px">' + x[4] + ' · ' + x[1] + ' servicios · PDF</span></div><span style="font-size:14px;font-variant-numeric:tabular-nums">' + $(x[2] + x[3]) + '</span></div>'; }).join('') + '</div></section>';
     var selector = '<div class="chips" style="justify-content:center">' + Object.keys(GANANCIAS_EJEMPLO).map(function (e) { return '<button class="chip ' + (e === eq ? '' : 'off') + '" data-act="ganEquipo" data-v="' + esc(e) + '">' + esc(e === 'Kaoba Team' ? 'K Team' : e) + '</button>'; }).join('') + '</div>';
     pinta(top({ back: '#/indicadores', sup: 'Vista previa', titulo: 'Ganancias' }) +
-      '<div class="banner demo">Vista previa solo para coordinación, con datos de ejemplo. Ver como:</div>' +
-      '<div style="padding:8px 16px 10px;background:var(--cenote-t)">' + selector + '</div>' + hero +
-      '<main style="padding-bottom:110px">' + kpis + proy + premiosH + cuenta +
+      '<div class="banner demo" style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap"><span>Solo coordinación · datos de ejemplo</span>' + selector + '</div>' + hero +
+      '<main style="padding-bottom:110px">' + det + recibo + retosH + billetera +
       '<p class="muted" style="font-size:12px;line-height:17px;margin:0;text-align:center">Se paga al equipo completo cada viernes. Los premios se pagan cuando el trabajo ya se cobró al propietario o al huésped.</p>' +
       '</main>' + tabs('ind'));
     var el = document.getElementById('ganTotal'); if (!el) return;
     var fin = Number(el.getAttribute('data-v')) || 0, t0 = null;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = $(fin); return; }
-    function paso(t) { if (!t0) t0 = t; var k = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - k, 3); el.textContent = $(fin * e); if (k < 1) requestAnimationFrame(paso); }
+    function paso(t) { if (!t0) t0 = t; var k = Math.min(1, (t - t0) / 800), e = 1 - Math.pow(1 - k, 3); el.textContent = $(fin * e); if (k < 1) requestAnimationFrame(paso); }
     requestAnimationFrame(paso);
   }
-  ACT.ganPeriodo = function (d) { GAN_PERIODO = d.v; render(); };
-  ACT.ganEquipo = function (d) { PREMIOS_EQUIPO = d.v; render(); };
+  ACT.ganPeriodo = function (d) { GAN_PERIODO = d.v; GAN_SEL = null; render(); };
+  ACT.ganSel = function (d) { GAN_SEL = d.v; render(); };
+  ACT.ganEquipo = function (d) { PREMIOS_EQUIPO = d.v; GAN_SEL = null; render(); };
 
   function vistaAprobar() {
     if (!esCoord()) return ir('#/hoy');
@@ -1220,7 +1261,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v26';
+  var VERSION = 'v27';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {

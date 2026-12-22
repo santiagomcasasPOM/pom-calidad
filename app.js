@@ -694,20 +694,18 @@
   // Todavía no se muestra al equipo. Cuando se active: solo equipos con Ver pagos = Sí (nunca Sofía Valverdi).
   var PREMIOS_EJEMPLO = {
     'Limpi-Ar': {
-      semana: { rango: 'vie 18 al jue 24', hallazgos: 2, dias: 1, racha: 0, semanas: 0, inventarios: 1, danos: 0, enCamino: 140 },
-      mes: { rango: 'diciembre', hallazgos: 3, dias: 2, racha: 0, semanas: 1, inventarios: 2, danos: 1, enCamino: 280 },
-      hoy: 2, rachaDias: 1, semanaServ: 14,
-      embudo: [18, 9, 5, 3],
-      ultimos: [['+$20', 'Foco de terraza fundido', 'Edena 75 · ayer'], ['+$300', 'Inventario completo', 'Wayak - B1 · sáb 19'], ['+$150', 'Día fuerte: 5 servicios', 'vie 18']],
-      insignias: { sinCorrecciones: true, impecable: false }
+      semana: { rango: 'vie 18 al jue 24', hallazgos: 6, dias: 3, racha: 1, semanas: 0, inventarios: 1, danos: 1, enCamino: 360, embudo: [15, 7, 5, 6] },
+      mes: { rango: 'diciembre', hallazgos: 22, dias: 11, racha: 3, semanas: 2, inventarios: 4, danos: 3, enCamino: 1240, embudo: [58, 21, 14, 22] },
+      hoy: 4, rachaDias: 0, semanaServ: 18,
+      ultimos: [['+$500', 'Racha de fuego: 3 días con 5 o más', 'hoy'], ['+$150', 'Día fuerte: 6 servicios', 'hoy'], ['+$300', 'Inventario completo', 'Wayak - B1 · dom 20'], ['+$100', 'Daño de huésped cobrado', 'Luum Zama PH 12 · sáb 19'], ['+$20', 'Foco de terraza fundido', 'Edena 75 · vie 18']],
+      insignias: { sinCorrecciones: true, impecable: true }
     },
     'Kaoba Team': {
-      semana: { rango: 'vie 18 al jue 24', hallazgos: 1, dias: 0, racha: 0, semanas: 0, inventarios: 0, danos: 0, enCamino: 60 },
-      mes: { rango: 'diciembre', hallazgos: 1, dias: 0, racha: 0, semanas: 0, inventarios: 0, danos: 0, enCamino: 120 },
-      hoy: 1, rachaDias: 0, semanaServ: 8,
-      embudo: [7, 4, 2, 1],
-      ultimos: [['+$20', 'Secadora con ruido', 'Kaoba 203 · lun 21']],
-      insignias: { sinCorrecciones: false, impecable: false }
+      semana: { rango: 'vie 18 al jue 24', hallazgos: 3, dias: 1, racha: 0, semanas: 0, inventarios: 1, danos: 1, enCamino: 180, embudo: [8, 4, 3, 3] },
+      mes: { rango: 'diciembre', hallazgos: 11, dias: 5, racha: 1, semanas: 1, inventarios: 2, danos: 2, enCamino: 560, embudo: [29, 10, 7, 11] },
+      hoy: 3, rachaDias: 1, semanaServ: 12,
+      ultimos: [['+$300', 'Inventario completo', 'Kaoba 503 · hoy'], ['+$150', 'Día fuerte: 5 servicios', 'dom 20'], ['+$100', 'Daño de huésped cobrado', 'Kaoba 202 · sáb 19'], ['+$20', 'Secadora con ruido', 'Kaoba 203 · sáb 19']],
+      insignias: { sinCorrecciones: true, impecable: false }
     }
   };
   // Montos propuestos. Todo se paga al equipo completo, nunca por persona. Sin tope mensual.
@@ -769,7 +767,7 @@
     var track = '<div class="card" style="gap:12px"><div class="row"><span style="font-size:15px;font-weight:500">Tus hallazgos</span><span class="muted" style="font-size:13px">' + $(R.hallazgo) + ' c/u al cobrarse</span></div>' +
       '<div style="display:grid;grid-template-columns:repeat(4,1fr);position:relative">' +
       '<div style="position:absolute;left:12.5%;right:12.5%;top:17px;height:2px;background:var(--piedra)"></div>' +
-      d.embudo.map(function (n, i) { var fin = i === 3; return '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;position:relative"><span style="width:36px;height:36px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:15px;font-variant-numeric:tabular-nums;' + (fin ? 'background:var(--laton);color:var(--tinta)' : 'background:var(--sascab);border:1.5px solid var(--cenote);color:var(--cenote-osc)') + '">' + n + '</span><span style="font-size:11px;line-height:14px;text-align:center;color:var(--suave)">' + pasos[i] + '</span></div>'; }).join('') + '</div></div>';
+      per.embudo.map(function (n, i) { var fin = i === 3; return '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;position:relative"><span style="width:36px;height:36px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:15px;font-variant-numeric:tabular-nums;' + (fin ? 'background:var(--laton);color:var(--tinta)' : 'background:var(--sascab);border:1.5px solid var(--cenote);color:var(--cenote-osc)') + '">' + n + '</span><span style="font-size:11px;line-height:14px;text-align:center;color:var(--suave)">' + pasos[i] + '</span></div>'; }).join('') + '</div></div>';
     var feed = d.ultimos.length ? '<section class="sec"><span class="lbl">Últimos premios</span><div class="list">' + d.ultimos.map(function (u) { return '<div class="row"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-size:14px">' + esc(u[1]) + '</span><span class="muted" style="font-size:12px">' + esc(u[2]) + '</span></div><b style="font-weight:500;color:var(--cenote-osc);font-variant-numeric:tabular-nums">' + esc(u[0]) + '</b></div>'; }).join('') + '</div></section>' : '';
     function insignia(on, nombre, regla) { return '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;flex:1;' + (on ? '' : 'opacity:.5') + '"><span style="width:52px;height:52px;border-radius:999px;display:flex;align-items:center;justify-content:center;border:2px solid ' + (on ? 'var(--laton)' : 'var(--piedra)') + ';color:' + (on ? 'var(--laton)' : 'var(--suave)') + '">' + PICON.estrella + '</span><span style="font-size:13px;font-weight:500">' + nombre + '</span><span class="muted" style="font-size:11px;line-height:14px">' + regla + '</span></div>'; }
     var selector = '<div class="chips" style="justify-content:center">' + Object.keys(PREMIOS_EJEMPLO).map(function (e) { return '<button class="chip ' + (e === PREMIOS_EQUIPO ? '' : 'off') + '" data-act="premiosEquipo" data-v="' + esc(e) + '">' + esc(e === 'Kaoba Team' ? 'K Team' : e) + '</button>'; }).join('') + '</div>';
@@ -1109,7 +1107,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v24';
+  var VERSION = 'v25';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|login)?(\?.*)?$/;
   function pantallaSegura() {

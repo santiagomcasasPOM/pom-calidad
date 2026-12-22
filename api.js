@@ -102,7 +102,7 @@
         s({ codigo: 'QUALI-0000884', fechaISO: hoyISO(1), inicio: '13:00', fin: '18:30', propiedad: 'Paramar Black 12', tipo: 'Profunda', tamano: 'M', tipoProp: 'Departamento', espacios: depto2 }),
         s({ codigo: 'QUALI-0000885', salida: '11:00', fechaISO: hoyISO(2), inicio: '09:00', fin: '13:00', propiedad: 'Rosa Blanca - 03', tipo: 'Check-out + Check-in', tamano: 'M', tipoProp: 'Departamento', cambio: 'Cambió fecha', visto: false, llegada: '16:00', llegadaDia: 'hoy', espacios: depto2 }),
         s({ codigo: 'QUALI-0000886', fechaISO: hoyISO(2), inicio: '14:00', fin: '16:30', propiedad: 'Edena 75', tipo: 'Check-in', tamano: 'L', tipoProp: 'Casa / Villa', llegada: '15:00', llegadaDia: 'mañana', espacios: depto3 }),
-        s({ codigo: 'QUALI-0000887', salida: '12:00', fechaISO: hoyISO(3), inicio: '09:00', fin: '12:30', propiedad: 'Wayak - Master Garden', tipo: 'Check-out', tamano: 'S', tipoProp: 'Departamento', espacios: estudio }),
+        s({ codigo: 'QUALI-0000887', fechaISO: hoyISO(3), inicio: '09:00', fin: '12:30', propiedad: 'Wayak - Master Garden', tipo: 'Check-out', tamano: 'S', tipoProp: 'Departamento', espacios: estudio }),
         s({ codigo: 'QUALI-0000888', fechaISO: hoyISO(4), inicio: '10:00', fin: '12:00', propiedad: 'Mistiq Gardens 23', tipo: 'Refresh', tamano: 'S', tipoProp: 'Departamento', espacios: estudio }),
         s({ codigo: 'QUALI-0000889', fechaISO: hoyISO(5), inicio: '09:00', fin: '11:00', propiedad: 'Viva Residence 103', tipo: 'Refresh', tamano: 'S', tipoProp: 'Departamento', estado: 'CANCELADO', cambio: 'Cancelado', visto: false, espacios: estudio })
       ],

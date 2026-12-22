@@ -183,13 +183,15 @@
   function fechaLlegada(sv) { return soloFecha(sv.llegadaFecha) || soloFecha(sv.llegada) || (sv.llegadaDia === 'hoy' ? hoy() : sv.llegadaDia === 'mañana' ? sumar(hoy(), 1) : '') || sv.fechaISO || ''; }
   function fechaSalida(sv) { return soloFecha(sv.salidaFecha) || soloFecha(sv.salida) || sv.fechaISO || ''; }
   // Salida de arrendatarios: solo en servicios con Check-out y cuando hay hora.
-  function tieneSalida(sv) { return !!sv && /Check-out/i.test(sv.tipo || '') && !!horaLlegada(sv.salida); }
+  // Si Rentals no capturó la hora, se muestra la estándar marcada «est.» (llegada 15:00, salida 11:00).
+  var HORA_LLEGADA_EST = '15:00', HORA_SALIDA_EST = '11:00';
+  function tieneSalida(sv) { return !!sv && /Check-out/i.test(sv.tipo || ''); }
   function tieneLlegada(sv) { var v = sv && sv.llegada; return v === true || /^(true|s[ií])$/i.test(String(v == null ? '' : v).trim()) || !!horaLlegada(v); }
   function diaLlegada(sv) { return sv.llegadaDia || (sv.fechaISO === hoy() ? 'hoy' : ''); }
   // «hoy 22 dic», «mañana 23 dic» o «mié 23 dic».
   function fechaRel(f) { var d = deISO(f), c = d.getDate() + ' ' + MESES[d.getMonth()]; return f === hoy() ? 'hoy ' + c : f === sumar(hoy(), 1) ? 'mañana ' + c : fechaCorta(f); }
-  function textoLlegada(sv) { var f = fechaLlegada(sv), h = horaLlegada(sv.llegada); return 'Llegada' + (f ? ' ' + fechaRel(f) : '') + (h ? ' · ' + h : ''); }
-  function textoSalida(sv) { var f = fechaSalida(sv); return 'Salida arrendatarios' + (f ? ' ' + fechaRel(f) : '') + ' · ' + horaLlegada(sv.salida); }
+  function textoLlegada(sv) { var f = fechaLlegada(sv), h = horaLlegada(sv.llegada); return 'Llegada' + (f ? ' ' + fechaRel(f) : '') + ' · ' + (h || HORA_LLEGADA_EST + ' (est.)'); }
+  function textoSalida(sv) { var f = fechaSalida(sv), h = horaLlegada(sv.salida); return 'Salida arrendatarios' + (f ? ' ' + fechaRel(f) : '') + ' · ' + (h || HORA_SALIDA_EST + ' (est.)'); }
   function etiqueta(sv) {
     var h = '';
     if (tieneSalida(sv)) h += '<span class="tag salida">' + esc(textoSalida(sv)) + '</span>';
@@ -1648,7 +1650,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v38';
+  var VERSION = 'v39';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {

@@ -424,7 +424,7 @@
       if (incompletos) faltan.push('completar ' + incompletos + ' problema' + (incompletos > 1 ? 's' : ''));
       var listo = !faltan.length;
       pinta('<header class="top" style="flex-direction:column;align-items:stretch;gap:8px"><div class="row" style="justify-content:flex-start;gap:10px"><button class="back" data-act="atras" data-h="#/s/' + esc(codigo) + '" aria-label="Volver">' + ICON.back + '</button><div class="grow"><span class="t1" style="color:#CFCCC2">Espacio ' + (idx + 1) + ' de ' + cks.length + '</span><span style="font-size:15px">' + esc(sv.propiedad) + '</span></div></div><div class="progress" style="grid-template-columns:repeat(' + cks.length + ',1fr)">' + pasos + '</div></header>' + avisos() +
-        '<main style="padding-bottom:130px"><h1 class="disp">' + esc(ck.nombre) + '</h1>' + fotos + ia +
+        '<main style="padding-bottom:130px"><h1 class="disp">' + esc(ck.nombre) + '</h1>' + fotos + ia + extrasHtml(codigo, ck, e) +
         '<section class="sec"><span class="lbl">Revisión final · marca cada punto</span><div class="list">' + puntos + '</div>' +
         '<button class="btn sec2 sm" style="align-self:flex-start" data-act="todoOk" data-c="' + esc(codigo) + '" data-e="' + esc(ck.id) + '">Marcar lo que falta como ✓</button></section>' +
         (idx > 0 ? '<a href="#/c/' + esc(codigo) + '/' + (idx - 1) + '" class="muted">← Espacio anterior</a>' : '') + '</main>' +
@@ -434,6 +434,47 @@
   function conEspacio(c, eid, fn) {
     return borrador(c).then(function (b) { var e = b.espacios[eid] = b.espacios[eid] || { puntos: {} }; e.puntos = e.puntos || {}; fn(e, b); return guardar(c, b); });
   }
+  // ---------- Más fotos por espacio ----------
+  // La primera foto del espacio es la que revisa la IA contra la foto de referencia (una sola revisión por espacio).
+  // Las demás (hasta completar MAX_FOTOS) son evidencia: se guardan en la carpeta del servicio sin pasar por la IA.
+  var MAX_FOTOS = 8;
+  function extrasHtml(codigo, ck, e) {
+    if (!e.foto) return '';
+    var ex = (e.extras || []).filter(function (x) { return !x.quitada; }), total = 1 + ex.length;
+    return '<section class="sec" style="gap:8px"><div class="row"><span class="lbl">Más fotos (opcional)</span><span class="muted" style="font-size:12px;white-space:nowrap">' + total + ' de ' + MAX_FOTOS + ' fotos</span></div>' +
+      '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">' +
+      ex.map(function (x) {
+        return '<button data-act="fotoExtraQuitar" data-c="' + esc(codigo) + '" data-e="' + esc(ck.id) + '" data-n="' + x.n + '" aria-label="Quitar foto" style="position:relative;border:0;padding:0;background:none">' +
+          '<img src="' + objURL(x.blob) + '" alt="Foto adicional de ' + esc(ck.nombre) + '" style="width:100%;aspect-ratio:1;object-fit:cover;display:block">' +
+          '<span style="position:absolute;top:4px;right:4px;background:var(--tinta);color:var(--sobre);border-radius:999px;width:22px;height:22px;font-size:13px;line-height:22px;text-align:center">×</span>' +
+          (x.enviada ? '' : '<span style="position:absolute;left:0;right:0;bottom:0;background:rgba(31,31,29,.6);color:var(--sobre);font-size:10px;padding:2px 4px">por enviar</span>') + '</button>';
+      }).join('') +
+      (total < MAX_FOTOS ? '<button class="ph empty" data-act="fotoExtra" data-c="' + esc(codigo) + '" data-e="' + esc(ck.id) + '" style="aspect-ratio:1;font-size:12px;gap:2px;padding:4px">' + ICON.cam + 'Agregar</button>' : '') +
+      '</div><span class="muted" style="font-size:12px">Detalles, rincones o algo que quieras dejar registrado. La IA revisa solo la primera foto.</span></section>';
+  }
+  ACT.fotoExtra = function (d) {
+    tomarFoto(d.c, function (blob) {
+      var n;
+      conEspacio(d.c, d.e, function (e) { e.extras = e.extras || []; e.extrasN = (e.extrasN || 0) + 1; n = e.extrasN; e.extras.push({ n: n, blob: blob, enviada: false }); }).then(function () {
+        render();
+        var sv = S.cache[d.c] || {}, esp = (sv.espacios || []).find(function (x) { return x.id === d.e; }) || {};
+        return API.fotoExtra({ codigo_servicio: d.c, property_id: sv.propiedad || '', space_id: d.e, space_name: esp.nombre || d.e, numero: n + 1, accion: 'guardar', usuario_email: S.usuario.email, usuario_nombre: S.usuario.nombre }, blob, d.e + '_' + String(n + 1).padStart(2, '0') + '.jpg');
+      }).then(function () {
+        return conEspacio(d.c, d.e, function (e) { (e.extras || []).forEach(function (x) { if (x.n === n) x.enviada = true; }); });
+      }).then(render).catch(function (err) { if (err && err.sesion) return salir(); });
+    });
+  };
+  ACT.fotoExtraQuitar = function (d) {
+    dialogo({ titulo: 'Quitar esta foto', texto: 'Deja de contar como evidencia de este espacio.', aceptar: 'Quitar', cancelar: 'Volver' }).then(function (ok) {
+      if (!ok) return;
+      var n = +d.n;
+      conEspacio(d.c, d.e, function (e) { (e.extras || []).forEach(function (x) { if (x.n === n) x.quitada = true; }); }).then(render).then(function () {
+        var sv = S.cache[d.c] || {};
+        API.fotoExtra({ codigo_servicio: d.c, property_id: sv.propiedad || '', space_id: d.e, numero: n + 1, accion: 'descartar', usuario_email: S.usuario.email }, null, d.e + '_' + String(n + 1).padStart(2, '0') + '.jpg');
+      });
+    });
+  };
+
   ACT.foto = function (d) {
     tomarFoto(d.c, function (blob) {
       conEspacio(d.c, d.e, function (e) { e.reintentos = e.foto ? (e.reintentos || 0) + 1 : 0; e.foto = blob; e.ia = 'revisando'; e.justificacion = ''; }).then(function () {
@@ -530,7 +571,7 @@
       cks.forEach(function (ck) {
         var e = b.espacios[ck.id] || { puntos: {} };
         ck.puntos.forEach(function (p) { var r = e.puntos[p.id] || {}; checklist.push({ espacio: ck.nombre, punto: p.nombre, estado: r.estado === 'ok' ? 'OK' : (r.tipo === 'faltante' ? 'FALTANTE' : 'FALLA'), comentario: r.comentario || '' }); });
-        resultados.push({ space_id: ck.id, analysis_status: e.ia && e.ia.analysis_status ? e.ia.analysis_status : 'PENDIENTE', findings: e.ia && e.ia.findings ? e.ia.findings : [], reintentos: e.reintentos || 0, justificacion: e.justificacion || '' });
+        resultados.push({ space_id: ck.id, fotos: (e.foto ? 1 : 0) + (e.extras || []).filter(function (x) { return !x.quitada; }).length, analysis_status: e.ia && e.ia.analysis_status ? e.ia.analysis_status : 'PENDIENTE', findings: e.ia && e.ia.findings ? e.ia.findings : [], reintentos: e.reintentos || 0, justificacion: e.justificacion || '' });
       });
       b.huesped.forEach(function (h, i) { if (h.foto) archivos.push({ campo: 'huesped_' + i + '_foto', blob: h.foto, nombre: 'huesped_' + i + '.jpg' }); });
       var bloq = resultados.some(function (x) { return x.findings.some(function (f) { return f.severity === 'CRITICAL'; }) && !x.justificacion; });
@@ -1526,7 +1567,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v33';
+  var VERSION = 'v34';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {

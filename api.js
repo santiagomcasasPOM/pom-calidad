@@ -432,6 +432,12 @@
         return encolar('validar-espacio', Object.assign({ diferido: true }, campos), [{ campo: 'main_photo', blob: foto, nombre: campos.space_id + '.jpg' }]).then(function () { return null; });
       });
     },
+    // Foto adicional de un espacio (evidencia, sin IA). Siempre por la cola: funciona sin señal y no se pierde.
+    fotoExtra: function (campos, foto, nombre) {
+      campos = Object.assign({ nombre_archivo: nombre }, campos);
+      if (C.DEMO) return espera(300).then(function () { return { ok: true }; });
+      return encolar('foto-espacio', campos, foto ? [{ campo: 'photo', blob: foto, nombre: nombre }] : []);
+    },
     pendientesEnCola: function () { return Store.colaTodo().then(function (x) { return x.length; }); }
   };
 })();

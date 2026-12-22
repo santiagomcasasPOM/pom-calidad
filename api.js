@@ -131,7 +131,7 @@
   }
   var TIPOS_TARIFA = ['Refresh', 'Check-in', 'Check-out', 'Check-out + Check-in', 'Profunda', 'Limpieza general con huésped'];
   // Horas estándar (con 30 min de margen). El servidor manda las vigentes; estas son las de partida.
-  var DURACIONES = { 'Refresh': [2, 2.5, 3, 3.5], 'Check-in': [2.5, 3, 3.5, 4.5], 'Check-out': [2.5, 3.5, 4.5, 5.5], 'Check-out + Check-in': [3, 4, 5, 6], 'Profunda': [4.5, 5.5, 7, 8.5], 'Limpieza general con huésped': [1.5, 2, 2.5, 3] };
+  var DURACIONES = { 'Inventario': [2, 3, 4, 5], 'Refresh': [2, 2.5, 3, 3.5], 'Check-in': [2.5, 3, 3.5, 4.5], 'Check-out': [2.5, 3.5, 4.5, 5.5], 'Check-out + Check-in': [3, 4, 5, 6], 'Profunda': [4.5, 5.5, 7, 8.5], 'Limpieza general con huésped': [1.5, 2, 2.5, 3] };
   // Ediciones de coordinación guardadas en el teléfono (solo demostración).
   function demoEditados() {
     return Promise.all([Store.get('demoEdits'), Store.get('demoNuevos')]).then(function (r) {
@@ -405,6 +405,14 @@
     },
     cierre: function (campos, archivos) {
       return encolar('cierre-servicio', campos, archivos);
+    },
+    inventario: function (campos, archivos) {
+      return encolar('inventario', campos, archivos);
+    },
+    // Ganancias y premios con datos reales (n8n, punto 15). Si la función no está instalada, la app usa el ejemplo.
+    ganancias: function (equipo) {
+      if (C.DEMO) return Promise.reject(Object.assign(new Error('demo'), { demo: true }));
+      return getJSON('ganancias', equipo ? { equipo: equipo } : {});
     },
     subirTicket: function (campos, foto) {
       return encolar('subir-ticket', campos, [{ campo: 'ticket', blob: foto, nombre: 'ticket.jpg' }]);

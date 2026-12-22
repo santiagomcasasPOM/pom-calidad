@@ -323,6 +323,7 @@
       var accion;
       if (sv.estado === 'CANCELADO') accion = '<button class="btn" disabled>Servicio cancelado</button>';
       else if (sv.estado === 'REALIZADO' || sv.estado === 'REVISAR') accion = '<button class="btn" disabled>Servicio terminado</button>';
+      else if (/^inventario$/i.test(sv.tipo || '')) accion = '<a class="btn" href="#/inventario/' + esc(codigo) + '">Hacer inventario</a>';
       else if (!b.iniciado) accion = '<button class="btn" data-act="iniciar" data-c="' + esc(codigo) + '">Iniciar servicio</button>';
       else if (listos >= cks.length) accion = '<a class="btn" href="#/fin/' + esc(codigo) + '">Revisión final y terminar</a>';
       else accion = '<a class="btn" href="#/c/' + esc(codigo) + '/' + primerPendiente(sv, b) + '">Continuar checklist · ' + listos + ' de ' + cks.length + '</a>';
@@ -860,18 +861,52 @@
     ];
   }
   var GAN_PERIODO = 'semana', GAN_SEL = null;
+  // Datos reales: GET ganancias (punto 15 de n8n). Mientras no exista, se usa el ejemplo y el banner lo dice.
+  var GAN_CACHE = {};
+  // Convierte la respuesta de n8n al formato interno de la pantalla.
+  function ganDesdeServidor(r) {
+    var dd = function (f) { return f ? String(+f.slice(8, 10)) : ''; };
+    var det = {};
+    Object.keys(r.detalle || {}).forEach(function (f) { det[dd(f)] = (r.detalle[f] || []).map(function (x) { return x.premio ? ['Premio', x.concepto, x.monto, 1] : [x.propiedad, x.tipo, x.monto]; }); });
+    var g = {
+      vsAnterior: r.vsAnterior || 0, reembolsos: r.reembolsos || 0, cobro: r.cobro || 'viernes', rango: r.rango, mes: r.mes, mesAnterior: r.mesAnterior, cierreSemana: r.cierreSemana, cierreMes: r.cierreMes,
+      dias: (r.dias || []).map(function (d) { return [d.dia, dd(d.fecha), d.servicios || 0, d.valor || 0, d.premios || 0, d.fecha === hoy() ? 'hoy' : null, d.programadoServicios || 0, d.programadoValor || 0]; }),
+      detalle: det,
+      semanas: (r.semanas || []).map(function (w) { return [w.rango, w.servicios || 0, w.valor || 0, w.premios || 0, w.estado || '', w.programadoServicios || 0, w.programadoValor || 0]; }),
+      movimientos: (r.movimientos || []).map(function (m) { return [fechaCorta(m.fecha), m.concepto, m.monto]; }),
+      pagos: (r.pagosAnteriores || []).map(function (x) { return [x.semana, 'Pagado ' + fechaCorta(x.fechaPago), x.servicios, x.total, x.pdf]; })
+    };
+    var pr = r.premios || {}, emb = r.embudo || {}, rt = r.retos || {};
+    var pd = {
+      semana: Object.assign({ embudo: emb.semana || [0, 0, 0, 0] }, pr.semana || {}), mes: Object.assign({ embudo: emb.mes || [0, 0, 0, 0] }, pr.mes || {}),
+      hoy: rt.hoy || 0, rachaServ: rt.rachaServ || 0, rachaNivel: rt.rachaNivel || 0, semanaServ: rt.semanaServ || 0,
+      ultimos: (r.ultimos || []).map(function (u) { return ['+$' + Number(u.monto).toLocaleString('es-MX'), u.concepto, u.detalle]; }),
+      insignias: { sinCorrecciones: !!(r.insignias && r.insignias.mesSinCorrecciones), impecable: !!(r.insignias && r.insignias.propiedadImpecable) }
+    };
+    return { g: g, pd: pd, reglas: r.reglas || null };
+  }
   function vistaGanancias() {
     if (!esCoord()) return ir('#/hoy');
-    var eq = PREMIOS_EQUIPO, g = GANANCIAS_EJEMPLO[eq], pd = PREMIOS_EJEMPLO[eq], R = reglasDe(eq, pd.semanaServ), sem = GAN_PERIODO === 'semana';
+    var c = GAN_CACHE[PREMIOS_EQUIPO];
+    if (c && Date.now() - c.t < 180000) return pintaGanancias(c);
+    cargando();
+    API.ganancias(PREMIOS_EQUIPO).then(function (r) { return { t: Date.now(), real: true, datos: ganDesdeServidor(r) }; }, function () { return { t: Date.now(), real: false }; })
+      .then(function (x) { GAN_CACHE[PREMIOS_EQUIPO] = x; pintaGanancias(x); });
+  }
+  function pintaGanancias(cache) {
+    var eq = PREMIOS_EQUIPO, real = cache && cache.real;
+    var g = real ? cache.datos.g : GANANCIAS_EJEMPLO[eq], pd = real ? cache.datos.pd : PREMIOS_EJEMPLO[eq];
+    if (real && cache.datos.reglas) PREMIOS_REGLAS_EQ[eq] = cache.datos.reglas;
+    var R = reglasDe(eq, pd.semanaServ), sem = GAN_PERIODO === 'semana';
     var $ = function (n) { return '$' + Math.round(n).toLocaleString('es-MX'); };
     // ----- Totales del período
     var barras, total, servicios, valor, premios, proy, rango, diasTrab;
     if (sem) {
       barras = g.dias.map(function (d) { return { k: d[1], top: d[0], bot: d[1], serv: d[2], val: d[3], pre: d[4], hoy: d[5] === 'hoy', progN: d[6] || 0, progV: d[7] || 0 }; });
-      rango = '18 – 24 dic';
+      rango = g.rango || '18 – 24 dic';
     } else {
       barras = g.semanas.map(function (w, i) { return { k: 'w' + i, top: 'Sem ' + (i + 1), bot: w[0].replace(' dic', '').replace(' nov', ''), serv: w[1], val: w[2], pre: w[3], hoy: w[4] === 'en curso', progN: w[5] || 0, progV: w[6] || 0, estado: w[4] }; });
-      rango = 'Diciembre 2026';
+      rango = g.mes || 'Diciembre 2026';
     }
     servicios = barras.reduce(function (t, b) { return t + b.serv; }, 0);
     valor = barras.reduce(function (t, b) { return t + b.val; }, 0);
@@ -900,8 +935,8 @@
     var hero = '<div style="background:var(--tinta);color:var(--sobre);padding:0 16px 16px;display:flex;flex-direction:column;gap:12px">' + tabsPer +
       '<div style="display:flex;flex-direction:column;align-items:center;gap:0"><span style="font-size:13px;opacity:.75">' + rango + '</span>' +
       '<b id="ganTotal" data-v="' + total + '" style="font-size:48px;line-height:56px;font-weight:300;font-variant-numeric:tabular-nums;letter-spacing:-1px">$0</b>' +
-      '<span style="font-size:12px;color:var(--laton)">▲ ' + g.vsAnterior + '% vs ' + (sem ? 'la semana pasada a esta altura' : 'noviembre') + '</span></div>' + chart +
-      '<div style="display:flex;justify-content:space-between;font-size:13px;border-top:1px solid rgba(250,248,243,.15);padding-top:10px"><span style="opacity:.8">Proyectado ' + (sem ? 'al jueves 24' : 'al 31 de diciembre') + '</span><b style="font-weight:500">' + $(total + proy) + '</b></div>' +
+      '<span style="font-size:12px;color:var(--laton)">▲ ' + g.vsAnterior + '% vs ' + (sem ? 'la semana pasada a esta altura' : (g.mesAnterior || 'noviembre')) + '</span></div>' + chart +
+      '<div style="display:flex;justify-content:space-between;font-size:13px;border-top:1px solid rgba(250,248,243,.15);padding-top:10px"><span style="opacity:.8">Proyectado ' + (sem ? (g.cierreSemana || 'al jueves 24') : (g.cierreMes || 'al 31 de diciembre')) + '</span><b style="font-weight:500">' + $(total + proy) + '</b></div>' +
       (sem && R.semana.monto && servicios + barras.reduce(function (t, b) { return t + b.progN; }, 0) >= R.semana.min ? '<div style="font-size:12px;color:var(--laton);text-align:center;margin-top:-4px">…y desbloqueas Meta semanal nivel ' + R.semana.nivel + ': +' + $(R.semana.monto) + '</div>' : '') + '</div>';
     // ----- Detalle del día (o semana) tocado
     var det = '';
@@ -943,24 +978,27 @@
           '<span style="font-size:13px;color:var(--cenote-osc)">' + (r[1] === 'Ojo de mantenimiento' ? '+' + $(r[5].validado) + ' aprobado · +' + $(r[5].resuelto) + ' resuelto' : (falta ? 'Faltan ' + falta + ' · +' + $(r[5]) : 'Logrado · +' + $(r[5]))) + '</span></div>';
       }).join('') + '</div></section>';
     // ----- Billetera / estado de cuenta
-    var w = g.semanas, actual = w[3], aCobrar = actual[2] + actual[3] + g.reembolsos;
-    var mov = [
+    var w = g.semanas, actual = w.filter(function (x) { return x[4] === 'en curso'; })[0] || w[w.length - 1] || [0, 0, 0, 0], aCobrar = actual[2] + actual[3] + g.reembolsos;
+    var pagadas = w.filter(function (x) { return /^Pagado/.test(x[4]); });
+    var mov = g.movimientos || [
       ['lun 21', 'Servicios y premios del día', g.dias[3][3] + g.dias[3][4]],
       ['dom 20', 'Servicios y premios del día', g.dias[2][3] + g.dias[2][4]],
       ['sáb 19', 'Servicios y premios del día', g.dias[1][3] + g.dias[1][4]],
       ['sáb 19', 'Reembolso ticket de compra', g.reembolsos],
       ['vie 18', 'Servicios y premios del día', g.dias[0][3] + g.dias[0][4]],
       ['vie 18', 'Pago recibido · semana 11 – 17 dic', -(w[2][2] + w[2][3])]
-    ].filter(function (m) { return m[2] !== 0; });
+    ];
+    mov = mov.filter(function (m) { return m[2] !== 0; });
+    var pagos = g.pagos || pagadas.slice().reverse().map(function (x) { return [x[0], x[4], x[1], x[2] + x[3]]; });
     var saldo = aCobrar, filas = mov.map(function (m) { var h = '<div style="display:grid;grid-template-columns:1fr auto;gap:2px 10px"><span style="font-size:14px">' + m[1] + '</span><span style="font-size:14px;font-variant-numeric:tabular-nums;' + (m[2] < 0 ? '' : 'color:var(--cenote-osc)') + '">' + (m[2] < 0 ? '−' + $(-m[2]) : '+' + $(m[2])) + '</span><span class="muted" style="font-size:12px">' + m[0] + '</span><span class="muted" style="font-size:12px;text-align:right;font-variant-numeric:tabular-nums">Saldo ' + $(saldo) + '</span></div>'; saldo -= m[2]; return h; }).join('');
     var billetera = '<section class="sec"><span class="lbl">Estado de cuenta</span>' +
       '<div class="card" style="border-top:2px solid var(--cenote);gap:4px"><span class="muted" style="font-size:13px">Saldo a cobrar</span><span style="font-size:34px;line-height:40px;font-weight:300;font-variant-numeric:tabular-nums">' + $(aCobrar) + '</span>' +
       '<span style="font-size:13px">Se paga el <b style="font-weight:500">' + g.cobro + '</b> por transferencia al equipo</span></div>' +
       '<div class="list">' + filas + '</div>' +
-      '<span class="lbl" style="margin-top:8px">Pagos anteriores</span><div class="list">' + w.slice(0, 3).reverse().map(function (x) { return '<div class="row"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px">Semana ' + x[0] + '</span><span class="muted" style="font-size:12px">' + x[4] + ' · ' + x[1] + ' servicios · PDF</span></div><span style="font-size:14px;font-variant-numeric:tabular-nums">' + $(x[2] + x[3]) + '</span></div>'; }).join('') + '</div></section>';
+      '<span class="lbl" style="margin-top:8px">Pagos anteriores</span><div class="list">' + pagos.map(function (x) { return '<div class="row"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px">Semana ' + esc(x[0]) + '</span><span class="muted" style="font-size:12px">' + esc(x[1]) + ' · ' + x[2] + ' servicios · ' + (x[4] ? '<a href="' + esc(x[4]) + '" target="_blank" rel="noopener">PDF</a>' : 'PDF') + '</span></div><span style="font-size:14px;font-variant-numeric:tabular-nums">' + $(x[3]) + '</span></div>'; }).join('') + '</div></section>';
     var selector = '<div class="chips" style="justify-content:center">' + Object.keys(GANANCIAS_EJEMPLO).map(function (e) { return '<button class="chip ' + (e === eq ? '' : 'off') + '" data-act="ganEquipo" data-v="' + esc(e) + '">' + esc(e === 'Kaoba Team' ? 'K Team' : e) + '</button>'; }).join('') + '</div>';
     pinta(top({ back: '#/indicadores', sup: 'Vista previa', titulo: 'Ganancias' }) +
-      '<div class="banner demo" style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap"><span>Solo coordinación · datos de ejemplo</span>' + selector + '</div>' + hero +
+      '<div class="banner demo" style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap"><span>Solo coordinación · ' + (real ? 'datos reales' : 'datos de ejemplo (falta instalar en n8n)') + '</span>' + selector + '</div>' + hero +
       '<main style="padding-bottom:110px">' + det + recibo + retosH + billetera +
       '<p class="muted" style="font-size:12px;line-height:17px;margin:0;text-align:center">Se paga al equipo completo cada viernes. Los premios se pagan cuando el trabajo ya se cobró al propietario o al huésped.</p>' +
       '</main>' + tabs('ind'));
@@ -973,6 +1011,73 @@
   ACT.ganPeriodo = function (d) { GAN_PERIODO = d.v; GAN_SEL = null; render(); };
   ACT.ganSel = function (d) { GAN_SEL = d.v; render(); };
   ACT.ganEquipo = function (d) { PREMIOS_EQUIPO = d.v; GAN_SEL = null; render(); };
+
+  // ---------- Inventario de propiedad ----------
+  // Un servicio de tipo "Inventario" (lo crea coordinación cuando el propietario lo contrata) se hace con este formulario:
+  // cantidades por sección + al menos una foto por sección. Se manda a n8n (POST inventario) y queda en la carpeta del servicio.
+  var INV_SECCIONES = [
+    { id: 'blancos', nombre: 'Blancos', items: ['Juegos de sábanas', 'Fundas de almohada', 'Almohadas', 'Edredones y cobijas', 'Toallas de baño', 'Toallas de mano', 'Toallas de alberca', 'Tapetes de baño'] },
+    { id: 'cocina', nombre: 'Cocina', items: ['Platos grandes', 'Platos chicos', 'Platos hondos', 'Vasos', 'Copas', 'Tazas', 'Cubiertos (juegos)', 'Sartenes', 'Ollas', 'Utensilios de cocina'] },
+    { id: 'equipo', nombre: 'Equipamiento', items: ['Televisiones', 'Controles remotos', 'Cafetera', 'Licuadora', 'Microondas', 'Tostador', 'Plancha', 'Secadora de pelo', 'Ventiladores'] },
+    { id: 'exterior', nombre: 'Exterior y otros', items: ['Camastros', 'Sombrillas', 'Cojines de exterior', 'Asador', 'Botiquín', 'Extintor'] }
+  ];
+  var INV_ABIERTA = 'blancos';
+  function invBorrador(c) { return Store.get('inv:' + c).then(function (b) { return b || { items: {}, fotos: {}, notas: '' }; }); }
+  function invGuardar(c, b) { return Store.set('inv:' + c, b); }
+  function invPremio(tam) { var R = PREMIOS_REGLAS_EQ['Limpi-Ar']; return R.inventario[tam] || null; }
+  function vistaInventario(codigo) {
+    cargando();
+    Promise.all([API.servicio(codigo), invBorrador(codigo)]).then(function (r) {
+      var sv = r[0], b = r[1], $ = function (n) { return '$' + Number(n).toLocaleString('es-MX'); };
+      var conFoto = INV_SECCIONES.filter(function (x) { return (b.fotos[x.id] || []).length; }).length, listo = conFoto === INV_SECCIONES.length;
+      var premio = invPremio(sv.tamano);
+      var secs = INV_SECCIONES.map(function (sec) {
+        var abierta = INV_ABIERTA === sec.id, fotos = b.fotos[sec.id] || [], cant = b.items[sec.id] || {};
+        var total = Object.keys(cant).reduce(function (t, k) { return t + (cant[k] || 0); }, 0);
+        var head = '<button data-act="invSec" data-s="' + sec.id + '" class="row" style="width:100%;background:none;border:0;padding:12px 14px;color:var(--tinta);text-align:left"><span style="font-size:16px;font-weight:500">' + sec.nombre + '</span><span style="display:flex;align-items:center;gap:8px"><span class="tag ' + (fotos.length ? 'nuevo' : '') + '">' + (fotos.length ? fotos.length + ' foto' + (fotos.length > 1 ? 's' : '') : 'Falta foto') + '</span><span class="muted" style="font-size:13px">' + total + ' u.</span><span class="muted">' + (abierta ? '▴' : '▾') + '</span></span></button>';
+        if (!abierta) return '<div class="card" style="padding:0">' + head + '</div>';
+        var filas = sec.items.map(function (it, i) {
+          var n = cant[it] || 0;
+          return '<div class="row" style="padding:6px 0;border-top:1px solid var(--piedra)"><span style="font-size:14px">' + esc(it) + '</span><span style="display:flex;align-items:center;gap:10px">' +
+            '<button data-act="invMenos" data-c="' + esc(codigo) + '" data-s="' + sec.id + '" data-i="' + i + '" aria-label="Menos" style="width:36px;height:36px;border:1px solid var(--piedra);background:var(--sobre);font-size:18px">−</button>' +
+            '<b style="min-width:26px;text-align:center;font-weight:500;font-variant-numeric:tabular-nums">' + n + '</b>' +
+            '<button data-act="invMas" data-c="' + esc(codigo) + '" data-s="' + sec.id + '" data-i="' + i + '" aria-label="Más" style="width:36px;height:36px;border:1px solid var(--cenote);background:var(--cenote-t);color:var(--cenote-osc);font-size:18px">+</button></span></div>';
+        }).join('');
+        var fts = '<div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:10px">' + fotos.map(function (f, i) { return '<button data-act="invQuitar" data-c="' + esc(codigo) + '" data-s="' + sec.id + '" data-i="' + i + '" aria-label="Quitar foto" style="position:relative;border:0;padding:0;background:none"><img class="thumb" src="' + objURL(f) + '" alt=""><span style="position:absolute;top:-6px;right:-6px;background:var(--tinta);color:var(--sobre);border-radius:999px;width:20px;height:20px;font-size:12px;line-height:20px">×</span></button>'; }).join('') +
+          (fotos.length < 6 ? '<button class="btn sec2 sm" data-act="invFoto" data-c="' + esc(codigo) + '" data-s="' + sec.id + '" style="width:auto;padding:0 14px">' + ICON.cam + ' Foto de ' + sec.nombre.toLowerCase() + '</button>' : '') + '</div>';
+        return '<div class="card" style="padding:0;border-top:2px solid var(--cenote)">' + head + '<div style="padding:0 14px 14px">' + filas + fts + '</div></div>';
+      }).join('');
+      pinta(top({ back: '#/s/' + codigo, sup: sv.codigo, titulo: 'Inventario' }) +
+        '<main style="padding-bottom:150px"><div class="head"><span class="lbl">Inventario · Tamaño ' + esc(sv.tamano || '—') + '</span><h1 class="disp" style="font-size:30px;line-height:36px">' + esc(sv.propiedad) + '</h1></div>' +
+        '<div class="card" style="gap:8px"><div class="row"><span style="font-size:14px">Secciones con foto</span><b style="font-weight:500">' + conFoto + ' de ' + INV_SECCIONES.length + '</b></div>' +
+        '<div style="height:8px;background:var(--caliza);border-radius:4px;overflow:hidden"><div style="height:100%;width:' + Math.round(conFoto / INV_SECCIONES.length * 100) + '%;background:var(--cenote)"></div></div>' +
+        '<span class="muted" style="font-size:13px">Cuenta lo que hay y saca al menos una foto de cada sección. Lo que falte o esté dañado, anótalo abajo.</span>' +
+        (premio && verPagos() && !esCoord() ? '<span style="font-size:13px;color:var(--cenote-osc)">Premio al equipo: +' + $(premio) + ' cuando se cobre al propietario.</span>' : '') + '</div>' +
+        secs +
+        '<label class="f"><span class="lbl">Faltantes, daños o comentarios</span><textarea class="fld" data-in="invNotas" data-c="' + esc(codigo) + '" placeholder="Ej.: faltan 2 copas; control de la TV de la recámara sin pilas">' + esc(b.notas || '') + '</textarea></label>' +
+        '</main><div class="foot"><button class="btn" id="btnInv" data-act="invEnviar" data-c="' + esc(codigo) + '"' + (listo ? '' : ' disabled') + '>' + (listo ? 'Enviar inventario' : 'Falta foto en ' + (INV_SECCIONES.length - conFoto) + (INV_SECCIONES.length - conFoto > 1 ? ' secciones' : ' sección')) + '</button></div>');
+    }).catch(error);
+  }
+  function invCambio(c, fn) { return invBorrador(c).then(function (b) { fn(b); return invGuardar(c, b); }).then(render); }
+  ACT.invSec = function (d) { INV_ABIERTA = INV_ABIERTA === d.s ? null : d.s; render(); };
+  ACT.invMas = function (d) { invCambio(d.c, function (b) { var it = INV_SECCIONES.filter(function (x) { return x.id === d.s; })[0].items[+d.i]; b.items[d.s] = b.items[d.s] || {}; b.items[d.s][it] = (b.items[d.s][it] || 0) + 1; }); };
+  ACT.invMenos = function (d) { invCambio(d.c, function (b) { var it = INV_SECCIONES.filter(function (x) { return x.id === d.s; })[0].items[+d.i]; b.items[d.s] = b.items[d.s] || {}; b.items[d.s][it] = Math.max(0, (b.items[d.s][it] || 0) - 1); }); };
+  ACT.invFoto = function (d) {
+    var sv = S.cache[d.c] || {};
+    tomarFoto((sv.propiedad || '') + ' · Inventario', function (blob) { invCambio(d.c, function (b) { (b.fotos[d.s] = b.fotos[d.s] || []).push(blob); }); });
+  };
+  ACT.invQuitar = function (d) { invCambio(d.c, function (b) { (b.fotos[d.s] || []).splice(+d.i, 1); }); };
+  IN.invNotas = function (d, el) { invBorrador(d.c).then(function (b) { b.notas = el.value; return invGuardar(d.c, b); }); };
+  ACT.invEnviar = function (d) {
+    var listo = ocupado('btnInv', 'Enviando…');
+    Promise.all([API.servicio(d.c), invBorrador(d.c)]).then(function (r) {
+      var sv = r[0], b = r[1], archivos = [];
+      INV_SECCIONES.forEach(function (sec) { (b.fotos[sec.id] || []).forEach(function (f, i) { archivos.push({ campo: 'foto', blob: f, nombre: sec.id + '_' + String(i + 1).padStart(2, '0') + '.jpg' }); }); });
+      return API.inventario({ codigo: d.c, propiedad: sv.propiedad, tamano: sv.tamano || '', fecha: hoy(), hora_fin: new Date().toISOString(), items: b.items, notas: b.notas || '', supervisor: S.usuario.nombre || '', reportado_por: S.usuario.email || '' }, archivos);
+    }).then(function () {
+      return Store.del('inv:' + d.c).then(function () { return Store.get('terminados'); }).then(function (t) { t = t || {}; t[d.c] = Date.now(); return Store.set('terminados', t); });
+    }).then(function () { toast('Inventario enviado. Gracias.'); ir('#/hoy'); }).catch(function () { listo(); toast('No se pudo guardar. Intenta de nuevo.'); });
+  };
 
   function vistaAprobar() {
     if (!esCoord()) return ir('#/hoy');
@@ -1003,7 +1108,7 @@
 
   // ---------- Nuevo servicio (solo coordinación) ----------
   // Lo crea un coordinador: queda PROGRAMADO directo (no pasa por aprobación).
-  var TIPOS_SV = ['Refresh', 'Check-in', 'Check-out', 'Check-out + Check-in', 'Profunda', 'Limpieza general con huésped', 'Especial'];
+  var TIPOS_SV = ['Refresh', 'Check-in', 'Check-out', 'Check-out + Check-in', 'Profunda', 'Limpieza general con huésped', 'Inventario', 'Especial'];
   var TAM_IDX = { S: 0, M: 1, L: 2, XL: 3 };
   var N = null;
   function equipoPorRegla(prop, tipo) {
@@ -1291,7 +1396,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v30';
+  var VERSION = 'v31';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {
@@ -1341,6 +1446,7 @@
     else if (p[1] === 'aprobar') vistaAprobar();
     else if (p[1] === 'premios') vistaPremios();
     else if (p[1] === 'ganancias') vistaGanancias();
+    else if (p[1] === 'inventario' && p[2]) vistaInventario(p[2]);
     else vistaHoy();
     return new Promise(function (res) { setTimeout(res, 350); });
   }

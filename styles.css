@@ -2,7 +2,7 @@
   --caliza:#E7E6E0;--sascab:#F4F3EF;--piedra:#CFCCC2;--tinta:#1F1F1D;--suave:#5F5D56;
   --laton:#A88A55;--sobre:#FAF8F3;--cenote:#1C6F75;--cenote-osc:#14555a;--cenote-t:#d6e1de;
   --palo:#7A2B33;--palo-t:#e3d7d5;--miel:#A37A2C;--miel-t:#e9e2d4;--selva-t:#d8ded6;
-  --display:'Italiana',Georgia,serif;--etq:'Tenor Sans','Albert Sans',sans-serif;--txt:'Albert Sans','Helvetica Neue',Arial,sans-serif;
+  --obs:#1F1F1D;--top-suave:#CFCCC2;--display:'Italiana',Georgia,serif;--etq:'Tenor Sans','Albert Sans',sans-serif;--txt:'Albert Sans','Helvetica Neue',Arial,sans-serif;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--caliza);color:var(--tinta);font-family:var(--txt);-webkit-tap-highlight-color:transparent}
@@ -12,10 +12,12 @@ a{color:var(--cenote)}
 button{font-family:inherit;cursor:pointer;color:inherit}
 .lbl{font-family:var(--etq);text-transform:uppercase;letter-spacing:.2em;font-size:11px;line-height:14px;color:var(--suave)}
 h1.disp{margin:0;font-family:var(--display);font-weight:400;font-size:34px;line-height:40px}
-.top{background:var(--tinta);color:var(--sobre);padding:12px 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--laton);position:sticky;top:0;z-index:5}
+.top{background:var(--obs);color:var(--sobre);padding:12px 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--laton);position:sticky;top:0;z-index:5}
 .top img{width:30px;height:30px;object-fit:contain}
 .top .t1{font-family:var(--etq);text-transform:uppercase;letter-spacing:.2em;font-size:11px}
-.top .t2{font-size:13px;color:var(--piedra)}
+.top .t2{font-size:13px;color:var(--top-suave)}
+.top .t1.sup{color:var(--top-suave)}
+.tbtn{min-height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--laton);background:none;color:var(--sobre);font-size:13px;font-weight:500;box-shadow:none}
 .top .grow{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
 .top .back{width:44px;height:44px;margin-left:-8px;display:flex;align-items:center;justify-content:center;background:none;border:0;color:var(--sobre)}
 .avatar{width:36px;height:36px;border-radius:999px;border:1px solid var(--laton);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:500;background:none;color:var(--sobre)}
@@ -48,7 +50,7 @@ main{flex:1;padding:18px 18px 96px;display:flex;flex-direction:column;gap:14px}
 .btn:disabled{background:var(--suave);opacity:.85;box-shadow:none}
 .btn:active{transform:translateY(1px);box-shadow:inset 0 1px 3px rgba(31,31,29,.25)}
 .btn.sec2{background:none;color:var(--tinta);border:1px solid var(--tinta);font-weight:400;font-size:15px;min-height:44px}
-.btn.osc{background:var(--tinta)}
+.btn.osc{background:var(--obs);color:var(--sobre)}
 .btn.sm{min-height:40px;font-size:14px;width:auto}
 .foot{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:var(--sascab);border-top:1px solid var(--piedra);padding:10px 18px 16px;display:flex;flex-direction:column;gap:8px;z-index:4}
 .foot .muted{text-align:center;font-size:12px}
@@ -92,7 +94,7 @@ label.f{display:flex;flex-direction:column;gap:6px}
 .thumb{width:56px;height:56px;object-fit:cover;border:1px solid var(--piedra)}
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:20px}
 .chk input{width:22px;height:22px;margin:0;accent-color:var(--cenote);flex-shrink:0}
-.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--tinta);color:var(--sobre);padding:10px 16px;font-size:14px;border-radius:10px;z-index:20;max-width:90%}
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--obs);color:var(--sobre);border:1px solid var(--piedra);padding:10px 16px;font-size:14px;border-radius:10px;z-index:20;max-width:90%}
 .center{display:flex;flex-direction:column;justify-content:center;flex:1;gap:16px;padding:32px 24px}
 .cargando{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:60vh;padding:32px 24px;text-align:center}
 .spin.chico{display:inline-block;width:16px;height:16px;border-width:2px;margin-right:8px;vertical-align:-3px;border-color:rgba(250,248,243,.35);border-top-color:#FAF8F3}
@@ -100,3 +102,32 @@ label.f{display:flex;flex-direction:column;gap:6px}
 .spin{width:28px;height:28px;border:3px solid var(--piedra);border-top-color:var(--cenote);border-radius:50%;animation:s 1s linear infinite}
 @keyframes s{to{transform:rotate(360deg)}}
 .hidden{display:none!important}
+
+/* ---------- Tema Noche (valores de packages/ui/tokens.json) ---------- */
+html[data-tema="noche"]{color-scheme:dark;
+  --caliza:#191A17;--sascab:#24251F;--piedra:#3A3B35;--tinta:#E7E6E0;--suave:#A9A69C;--laton:#B89A62;
+  --cenote-t:#1a3535;--palo-t:#381f20;--miel-t:#45391e;--selva-t:#202e23}
+html[data-tema="noche"] a:not(.card):not(.btn):not(nav.tabs a){color:#6FB3B8}
+html[data-tema="noche"] nav.tabs a.on{color:#6FB3B8}
+html[data-tema="noche"] .tag.tipo{color:#6FB3B8;border-color:#6FB3B8}
+html[data-tema="noche"] .chip{border-color:#2d6a6f}
+html[data-tema="noche"] .seg button.on,html[data-tema="noche"] .opt button.on{color:var(--caliza)}
+html[data-tema="noche"] .btn.osc{border:1px solid var(--piedra)}
+html[data-tema="noche"] .days i{color:#6FB3B8}
+html[data-tema="noche"] .ph.empty{color:var(--caliza)}
+html[data-tema="noche"] .btn{box-shadow:0 1px 2px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+
+/* ---------- Computadora (>= 901px): barra lateral y contenido ancho ---------- */
+@media (min-width:901px){
+  body{display:block}
+  #app{max-width:none}
+  .top{padding:12px 28px}
+  main{width:100%;max-width:760px;margin:0 auto;padding:28px 32px 48px}
+  #app:has(nav.tabs) main{margin:0 0 0 232px;max-width:none;padding:28px 48px 48px 40px}
+  #app:has(nav.tabs) main>*{max-width:760px}
+  nav.tabs{top:61px;bottom:0;left:0;transform:none;width:232px;max-width:none;display:flex!important;flex-direction:column;justify-content:flex-start;gap:4px;padding:16px 12px;border-top:0;border-right:1px solid var(--piedra)}
+  nav.tabs a{flex-direction:row;gap:12px;padding:0 14px;min-height:44px;font-size:15px;border-radius:10px;box-shadow:none}
+  nav.tabs a.on,html[data-tema="noche"] nav.tabs a.on{background:var(--cenote-t);color:var(--tinta);font-weight:600;box-shadow:none}
+  .foot{max-width:760px}
+  .center{width:100%;max-width:480px;margin:0 auto}
+}

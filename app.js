@@ -118,13 +118,16 @@
   }
 
   // ---------- piezas comunes ----------
+  // Tema Caliza / Noche: el botón muestra a cuál se cambia. Se recuerda en localStorage ('pom-tema').
+  function etqTema() { return document.documentElement.getAttribute('data-tema') === 'noche' ? 'Caliza' : 'Noche'; }
   function top(opts) {
     if (opts && opts.back) {
       return '<header class="top"><button class="back" data-act="atras" data-h="' + esc(opts.back) + '" aria-label="Volver">' + ICON.back + '</button>' +
-        '<div class="grow"><span class="t1" style="color:#CFCCC2">' + esc(opts.sup || '') + '</span><span style="font-size:15px">' + esc(opts.titulo || '') + '</span></div>' + (opts.der || '') + '</header>';
+        '<div class="grow"><span class="t1 sup">' + esc(opts.sup || '') + '</span><span style="font-size:15px">' + esc(opts.titulo || '') + '</span></div>' + (opts.der || '') + '</header>';
     }
     var u = S.usuario || {};
     return '<header class="top"><img src="' + LOGO + '" alt="POM Living"><div class="grow"><span class="t1">POM Living</span><span class="t2">Calidad &amp; Operaciones</span></div>' +
+      '<button class="tbtn" data-act="tema" type="button">' + etqTema() + '</button>' +
       '<button class="avatar" data-act="cuenta" aria-label="' + esc(u.nombre || 'Cuenta') + '">' + esc(u.iniciales || '·') + '</button></header>';
   }
   function avisos() {
@@ -171,7 +174,7 @@
   // ---------- entrar con correo ----------
   function vistaLogin(paso, email) {
     pinta('<div class="center">' +
-      '<div style="background:#1F1F1D;padding:20px;display:flex;align-items:center;gap:14px;border-bottom:1px solid #A88A55"><img src="' + LOGO + '" alt="" style="width:44px;height:44px;object-fit:contain"><div style="display:flex;flex-direction:column;gap:4px;color:#FAF8F3"><span class="t1" style="font-family:var(--etq);letter-spacing:.2em;font-size:12px">POM LIVING</span><span style="font-size:14px;color:#CFCCC2">Calidad &amp; Operaciones</span></div></div>' +
+      '<div style="background:var(--obs);padding:20px;display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--laton)"><img src="' + LOGO + '" alt="" style="width:44px;height:44px;object-fit:contain"><div style="display:flex;flex-direction:column;gap:4px;color:#FAF8F3"><span class="t1" style="font-family:var(--etq);letter-spacing:.2em;font-size:12px">POM LIVING</span><span style="font-size:14px;color:#CFCCC2">Calidad &amp; Operaciones</span></div></div>' +
       '<h1 class="disp">Entrar</h1>' +
       (paso === 2
         ? '<div class="card" style="border-top:2px solid var(--cenote);gap:6px" role="status"><span style="font-size:15px;font-weight:500">✓ Código enviado</span><span style="font-size:14px">Lo mandamos a <b>' + esc(email) + '</b>. Suele llegar en menos de un minuto.</span><span class="muted" style="font-size:13px">Si no lo ves, revisa Spam o Promociones. Solo llega si el correo está dado de alta.' + (API.demo ? ' En demostración, cualquier código de 6 dígitos funciona.' : '') + '</span></div>' +
@@ -423,7 +426,7 @@
       var incompletos = ck.puntos.filter(function (p) { var r = (e.puntos || {})[p.id]; return r && r.estado === 'mal' && !malCompleto(r); }).length;
       if (incompletos) faltan.push('completar ' + incompletos + ' problema' + (incompletos > 1 ? 's' : ''));
       var listo = !faltan.length;
-      pinta('<header class="top" style="flex-direction:column;align-items:stretch;gap:8px"><div class="row" style="justify-content:flex-start;gap:10px"><button class="back" data-act="atras" data-h="#/s/' + esc(codigo) + '" aria-label="Volver">' + ICON.back + '</button><div class="grow"><span class="t1" style="color:#CFCCC2">Espacio ' + (idx + 1) + ' de ' + cks.length + '</span><span style="font-size:15px">' + esc(sv.propiedad) + '</span></div></div><div class="progress" style="grid-template-columns:repeat(' + cks.length + ',1fr)">' + pasos + '</div></header>' + avisos() +
+      pinta('<header class="top" style="flex-direction:column;align-items:stretch;gap:8px"><div class="row" style="justify-content:flex-start;gap:10px"><button class="back" data-act="atras" data-h="#/s/' + esc(codigo) + '" aria-label="Volver">' + ICON.back + '</button><div class="grow"><span class="t1 sup">Espacio ' + (idx + 1) + ' de ' + cks.length + '</span><span style="font-size:15px">' + esc(sv.propiedad) + '</span></div></div><div class="progress" style="grid-template-columns:repeat(' + cks.length + ',1fr)">' + pasos + '</div></header>' + avisos() +
         '<main style="padding-bottom:130px"><h1 class="disp">' + esc(ck.nombre) + '</h1>' + fotos + ia + extrasHtml(codigo, ck, e) +
         '<section class="sec"><span class="lbl">Revisión final · marca cada punto</span><div class="list">' + puntos + '</div>' +
         '<button class="btn sec2 sm" style="align-self:flex-start" data-act="todoOk" data-c="' + esc(codigo) + '" data-e="' + esc(ck.id) + '">Marcar lo que falta como ✓</button></section>' +
@@ -1557,6 +1560,12 @@
 
   // ---------- navegación ----------
   ACT.atras = function (d) { ir(d.h); };
+  ACT.tema = function () {
+    var n = document.documentElement.getAttribute('data-tema') === 'noche' ? 'caliza' : 'noche';
+    document.documentElement.setAttribute('data-tema', n);
+    try { localStorage.setItem('pom-tema', n); } catch (x) {}
+    Array.prototype.forEach.call(document.querySelectorAll('.tbtn'), function (b) { b.textContent = etqTema(); });
+  };
   ACT.recargar = function () { render(); };
   function parseQ() {
     var h = location.hash, i = h.indexOf('?'), q = {};
@@ -1567,7 +1576,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v35';
+  var VERSION = 'v36';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {

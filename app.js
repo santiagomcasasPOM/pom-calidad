@@ -63,17 +63,47 @@
     var f = $cam.files && $cam.files[0]; $cam.value = '';
     if (!f || !alFoto) return;
     var cb = alFoto; alFoto = null;
-    procesarFoto(f, cb.marca).then(cb.fn).catch(function () { toast('No se pudo leer la foto. Intenta de nuevo.'); });
+    procesarFoto(f, cb.marca).then(function (blob) { return cb.fn(blob, { galeria: false, indice: 0, fecha: Date.now() }); }).catch(function () { toast('No se pudo leer la foto. Intenta de nuevo.'); });
   });
-  function tomarFoto(marca, fn) { alFoto = { marca: marca, fn: fn }; $cam.click(); }
-  function procesarFoto(file, marca) {
+  // Galería del teléfono: una o varias fotos a la vez. La marca de fecha usa la fecha real de la foto, no la de hoy.
+  var $gal = document.createElement('input');
+  $gal.type = 'file'; $gal.accept = 'image/*'; $gal.multiple = true; $gal.className = 'hidden';
+  document.body.appendChild($gal);
+  var alGal = null;
+  $gal.addEventListener('change', function () {
+    var fs = Array.prototype.slice.call($gal.files || []); $gal.value = '';
+    if (!fs.length || !alGal) return;
+    var cb = alGal; alGal = null;
+    fs.reduce(function (p, f, i) {
+      return p.then(function () {
+        return procesarFoto(f, cb.marca, f.lastModified || Date.now()).then(function (blob) { return cb.fn(blob, { galeria: true, indice: i, fecha: f.lastModified || Date.now() }); })
+          .catch(function () { toast('No se pudo leer una de las fotos.'); });
+      });
+    }, Promise.resolve());
+  });
+  // Pregunta de dónde viene la foto. multi = se pueden elegir varias de la galería.
+  function tomarFoto(marca, fn, multi) {
+    var bg = document.createElement('div');
+    bg.style.cssText = 'position:fixed;inset:0;background:rgba(31,31,29,.55);z-index:30;display:flex;align-items:flex-end;justify-content:center';
+    bg.innerHTML = '<div role="dialog" aria-modal="true" style="background:var(--sascab);width:100%;max-width:480px;padding:20px 18px 22px;display:flex;flex-direction:column;gap:10px;border-top:2px solid var(--cenote)">' +
+      '<span style="font-size:17px;font-weight:500">Agregar foto</span>' +
+      (multi ? '<span class="muted">Puedes elegir varias fotos de la galería a la vez. Sugerimos de 3 a 4 por espacio.</span>' : '') +
+      '<button class="btn" id="foCam" type="button">Tomar foto ahora</button><button class="btn sec2" id="foGal" type="button">Elegir de la galería</button><button class="btn sec2" id="foNo" type="button" style="border:0">Cancelar</button></div>';
+    document.body.appendChild(bg);
+    function cierra() { bg.remove(); }
+    bg.querySelector('#foCam').onclick = function () { cierra(); alFoto = { marca: marca, fn: fn }; $cam.click(); };
+    bg.querySelector('#foGal').onclick = function () { cierra(); alGal = { marca: marca, fn: fn }; $gal.multiple = !!multi; $gal.click(); };
+    bg.querySelector('#foNo').onclick = cierra;
+    bg.addEventListener('click', function (ev) { if (ev.target === bg) cierra(); });
+  }
+  function procesarFoto(file, marca, cuando) {
     return new Promise(function (res, rej) {
       var img = new Image(), u = URL.createObjectURL(file);
       img.onload = function () {
         var max = 1568, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
         var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
         var x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
-        var d = new Date(), txt = d.getDate() + ' ' + MESES[d.getMonth()] + ' ' + d.getFullYear() + ' · ' + horaAhora() + (marca ? ' · ' + marca : '');
+        var d = cuando ? new Date(cuando) : new Date(), txt = d.getDate() + ' ' + MESES[d.getMonth()] + ' ' + d.getFullYear() + ' · ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') + (cuando ? ' · galería' : '') + (marca ? ' · ' + marca : '');
         var fs = Math.max(16, Math.round(c.width / 40));
         x.font = fs + 'px sans-serif'; var tw = x.measureText(txt).width;
         x.fillStyle = 'rgba(31,31,29,.72)'; x.fillRect(0, c.height - fs * 1.8, tw + fs * 1.2, fs * 1.8);
@@ -171,7 +201,7 @@
     var m = { 'PROGRAMADO': ['Programado', ''], 'EN CURSO': ['En curso', 'curso'], 'REALIZADO': ['Terminado', 'hecho'], 'REVISAR': ['En revisión', 'revisar'], 'CANCELADO': ['Cancelado', ''] }[sv.estado] || [sv.estado, ''];
     return '<span class="pill ' + m[1] + '">' + esc(m[0]) + '</span>';
   }
-  function pinta(html) { limpiarURLs(); $app.innerHTML = html; window.scrollTo(0, 0); }
+  function pinta(html) { limpiarURLs(); $app.innerHTML = html; window.scrollTo(0, 0); if (html.indexOf('<nav class="tabs"') >= 0) insertarCurso(); }
   function cargando() { $app.innerHTML = top() + '<div class="cargando" role="status" aria-live="polite"><div class="spin"></div><span class="muted">Cargando…</span></div>'; }
   function error(e) {
     if (e && e.sesion) { salir(); return; }
@@ -358,6 +388,30 @@
         '</main><div class="foot">' + accion + (esExterno(sv.equipo) && esCoord() && sv.estado !== 'REALIZADO' && sv.estado !== 'CANCELADO' ? '' : esCoord() && editable(sv) ? '<a class="btn sec2" href="#/editar/' + esc(codigo) + '">Editar fecha, horario o equipo</a>' : '<a class="btn sec2" href="#/reportar?s=' + esc(codigo) + '">Reportar mantenimiento o faltante</a>') + '</div>');
     }).catch(error);
   }
+  // Servicios iniciados y sin terminar: se ven arriba en cada sección para volver a ellos.
+  function enCurso() {
+    return API.plan(sumar(hoy(), -1), hoy()).then(function (r) { return marcarTerminados(r.servicios || []); }).then(function (lista) {
+      var ss = lista.filter(function (x) { return x.estado !== 'CANCELADO' && x.estado !== 'REALIZADO'; });
+      return Promise.all(ss.map(function (sv) { return borrador(sv.codigo).then(function (b) { return { sv: sv, b: b }; }); }));
+    }).then(function (l) { return l.filter(function (x) { return x.b.iniciado; }); }).catch(function () { return []; });
+  }
+  function bannerCurso(l) {
+    return l.map(function (x) {
+      var cks = []; try { cks = cksDe(x.sv); } catch (e) {}
+      var listos = cks.filter(function (c) { return espacioListo(x.b.espacios[c.id], c); }).length, idx = 0;
+      try { idx = primerPendiente(x.sv, x.b); } catch (e) {}
+      return '<a class="card curso" href="#/c/' + esc(x.sv.codigo) + '/' + idx + '"><span class="lbl">Trabajo en curso</span><span class="prop">' + esc(x.sv.propiedad) + '</span>' +
+        '<span class="muted">Iniciado ' + hm(x.b.iniciado) + (cks.length ? ' · ' + listos + ' de ' + cks.length + ' espacios' : '') + ' · Continuar →</span></a>';
+    }).join('');
+  }
+  function insertarCurso() {
+    enCurso().then(function (l) {
+      var m = document.querySelector('nav.tabs') && document.querySelector('main');
+      if (!l.length || !m || m.querySelector('.card.curso')) return;
+      m.insertAdjacentHTML('afterbegin', bannerCurso(l));
+    });
+  }
+  ACT.salirCurso = function () { toast('Guardado en trabajo en curso. Puedes volver cuando quieras.'); ir('#/hoy'); };
   function primerPendiente(sv, b) {
     var cks = cksDe(sv);
     for (var i = 0; i < cks.length; i++) if (!espacioListo(b.espacios[cks[i].id], cks[i])) return i;
@@ -401,7 +455,7 @@
       var master = (sv.espacios[idx] || {}).master;
       var fotos = '<div class="photos"><div class="ph">' + (master ? '<img src="' + esc(master) + '" alt="">' : '') + '<span>' + (master ? 'Foto de referencia' : 'Sin foto de referencia') + '</span></div>' +
         (e.foto ? '<button class="ph" data-act="foto" data-c="' + esc(codigo) + '" data-e="' + esc(ck.id) + '" style="border:0;padding:8px" aria-label="Tomar otra foto"><img src="' + objURL(e.foto) + '" alt="Tu foto de ' + esc(ck.nombre) + '"><span>Tu foto · tocar para repetir</span></button>'
-          : '<button class="ph empty" data-act="foto" data-c="' + esc(codigo) + '" data-e="' + esc(ck.id) + '">' + ICON.cam + 'Tomar foto</button>') + '</div>';
+          : '<button class="ph empty" data-act="foto" data-c="' + esc(codigo) + '" data-e="' + esc(ck.id) + '">' + ICON.cam + 'Agregar foto</button>') + '</div>';
       var ia = '';
       if (e.foto) {
         if (e.ia === 'revisando') ia = '<div class="ai"><div class="row" style="justify-content:flex-start"><div class="spin" style="width:20px;height:20px;border-width:2px"></div><p>La IA está revisando la foto…</p></div></div>';
@@ -437,7 +491,7 @@
       var incompletos = ck.puntos.filter(function (p) { var r = (e.puntos || {})[p.id]; return r && r.estado === 'mal' && !malCompleto(r); }).length;
       if (incompletos) faltan.push('completar ' + incompletos + ' problema' + (incompletos > 1 ? 's' : ''));
       var listo = !faltan.length;
-      pinta('<header class="top" style="flex-direction:column;align-items:stretch;gap:8px"><div class="row" style="justify-content:flex-start;gap:10px"><button class="back" data-act="atras" data-h="#/s/' + esc(codigo) + '" aria-label="Volver">' + ICON.back + '</button><div class="grow"><span class="t1 sup">Espacio ' + (idx + 1) + ' de ' + cks.length + '</span><span style="font-size:15px">' + esc(sv.propiedad) + '</span></div></div><div class="progress" style="grid-template-columns:repeat(' + cks.length + ',1fr)">' + pasos + '</div></header>' + avisos() +
+      pinta('<header class="top" style="flex-direction:column;align-items:stretch;gap:8px"><div class="row" style="justify-content:flex-start;gap:10px"><button class="back" data-act="atras" data-h="#/s/' + esc(codigo) + '" aria-label="Volver">' + ICON.back + '</button><div class="grow"><span class="t1 sup">Espacio ' + (idx + 1) + ' de ' + cks.length + '</span><span style="font-size:15px">' + esc(sv.propiedad) + '</span></div><button class="tbtn" data-act="salirCurso" type="button">Guardar y salir</button></div><div class="progress" style="grid-template-columns:repeat(' + cks.length + ',1fr)">' + pasos + '</div></header>' + avisos() +
         '<main style="padding-bottom:130px"><h1 class="disp">' + esc(ck.nombre) + '</h1>' + fotos + ia + extrasHtml(codigo, ck, e) +
         '<section class="sec"><span class="lbl">Revisión final · marca cada punto</span><div class="list">' + puntos + '</div>' +
         '<button class="btn sec2 sm" style="align-self:flex-start" data-act="todoOk" data-c="' + esc(codigo) + '" data-e="' + esc(ck.id) + '">Marcar lo que falta como ✓</button></section>' +
@@ -451,11 +505,11 @@
   // ---------- Más fotos por espacio ----------
   // La primera foto del espacio es la que revisa la IA contra la foto de referencia (una sola revisión por espacio).
   // Las demás (hasta completar MAX_FOTOS) son evidencia: se guardan en la carpeta del servicio sin pasar por la IA.
-  var MAX_FOTOS = 8;
+  var MAX_FOTOS = 30;   // sin tope pensado para el equipo; 30 solo cuida la memoria del teléfono. Se sugieren 3 a 4 por espacio.
   function extrasHtml(codigo, ck, e) {
     if (!e.foto) return '';
     var ex = (e.extras || []).filter(function (x) { return !x.quitada; }), total = 1 + ex.length;
-    return '<section class="sec" style="gap:8px"><div class="row"><span class="lbl">Más fotos (opcional)</span><span class="muted" style="font-size:12px;white-space:nowrap">' + total + ' de ' + MAX_FOTOS + ' fotos</span></div>' +
+    return '<section class="sec" style="gap:8px"><div class="row"><span class="lbl">Más fotos (opcional)</span><span class="muted" style="font-size:12px;white-space:nowrap">' + total + (total === 1 ? ' foto' : ' fotos') + ' · sugeridas 3 a 4</span></div>' +
       '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">' +
       ex.map(function (x) {
         return '<button data-act="fotoExtraQuitar" data-c="' + esc(codigo) + '" data-e="' + esc(ck.id) + '" data-n="' + x.n + '" aria-label="Quitar foto" style="position:relative;border:0;padding:0;background:none">' +
@@ -464,19 +518,21 @@
           (x.enviada ? '' : '<span style="position:absolute;left:0;right:0;bottom:0;background:rgba(31,31,29,.6);color:var(--sobre);font-size:10px;padding:2px 4px">por enviar</span>') + '</button>';
       }).join('') +
       (total < MAX_FOTOS ? '<button class="ph empty" data-act="fotoExtra" data-c="' + esc(codigo) + '" data-e="' + esc(ck.id) + '" style="aspect-ratio:1;font-size:12px;gap:2px;padding:4px">' + ICON.cam + 'Agregar</button>' : '') +
-      '</div><span class="muted" style="font-size:12px">Detalles, rincones o algo que quieras dejar registrado. La IA revisa solo la primera foto.</span></section>';
+      '</div><span class="muted" style="font-size:12px">Detalles, rincones o algo que quieras dejar registrado. Puedes elegir varias de la galería. La IA revisa solo la primera foto.</span></section>';
+  }
+  function datosOrigen(meta) { return { origen_foto: meta && meta.galeria ? 'galeria' : 'camara', fecha_foto: meta && meta.fecha ? new Date(meta.fecha).toISOString() : '' }; }
+  function agregarExtra(c, eid, blob, meta) {
+    var n, d = { c: c, e: eid };
+    return conEspacio(d.c, d.e, function (e) { e.extras = e.extras || []; e.extrasN = (e.extrasN || 0) + 1; n = e.extrasN; e.extras.push({ n: n, blob: blob, enviada: false, galeria: !!(meta && meta.galeria) }); }).then(function () {
+      render();
+      var sv = S.cache[d.c] || {}, esp = (sv.espacios || []).find(function (x) { return x.id === d.e; }) || {};
+      return API.fotoExtra(Object.assign({ codigo_servicio: d.c, property_id: sv.propiedad || '', space_id: d.e, space_name: esp.nombre || d.e, numero: n + 1, accion: 'guardar', usuario_email: S.usuario.email, usuario_nombre: S.usuario.nombre }, datosOrigen(meta)), blob, d.e + '_' + String(n + 1).padStart(2, '0') + '.jpg');
+    }).then(function () {
+      return conEspacio(d.c, d.e, function (e) { (e.extras || []).forEach(function (x) { if (x.n === n) x.enviada = true; }); });
+    }).then(render).catch(function (err) { if (err && err.sesion) return salir(); });
   }
   ACT.fotoExtra = function (d) {
-    tomarFoto(d.c, function (blob) {
-      var n;
-      conEspacio(d.c, d.e, function (e) { e.extras = e.extras || []; e.extrasN = (e.extrasN || 0) + 1; n = e.extrasN; e.extras.push({ n: n, blob: blob, enviada: false }); }).then(function () {
-        render();
-        var sv = S.cache[d.c] || {}, esp = (sv.espacios || []).find(function (x) { return x.id === d.e; }) || {};
-        return API.fotoExtra({ codigo_servicio: d.c, property_id: sv.propiedad || '', space_id: d.e, space_name: esp.nombre || d.e, numero: n + 1, accion: 'guardar', usuario_email: S.usuario.email, usuario_nombre: S.usuario.nombre }, blob, d.e + '_' + String(n + 1).padStart(2, '0') + '.jpg');
-      }).then(function () {
-        return conEspacio(d.c, d.e, function (e) { (e.extras || []).forEach(function (x) { if (x.n === n) x.enviada = true; }); });
-      }).then(render).catch(function (err) { if (err && err.sesion) return salir(); });
-    });
+    tomarFoto(d.c, function (blob, meta) { return agregarExtra(d.c, d.e, blob, meta); }, true);
   };
   ACT.fotoExtraQuitar = function (d) {
     dialogo({ titulo: 'Quitar esta foto', texto: 'Deja de contar como evidencia de este espacio.', aceptar: 'Quitar', cancelar: 'Volver' }).then(function (ok) {
@@ -489,22 +545,25 @@
     });
   };
 
-  ACT.foto = function (d) {
-    tomarFoto(d.c, function (blob) {
-      conEspacio(d.c, d.e, function (e) { e.reintentos = e.foto ? (e.reintentos || 0) + 1 : 0; e.foto = blob; e.ia = 'revisando'; e.justificacion = ''; }).then(function () {
-        render();
-        var sv = S.cache[d.c], esp = (sv.espacios || []).find(function (x) { return x.id === d.e; }) || {};
-        return borrador(d.c).then(function (b) {
-          var e = b.espacios[d.e];
-          return API.validarEspacio({ codigo_servicio: d.c, property_id: sv.propiedad, space_id: d.e, space_name: esp.nombre || d.e, master_url: esp.master || '', tipo_servicio: sv.tipo, reintento: e.reintentos || 0, usuario_email: S.usuario.email, usuario_nombre: S.usuario.nombre }, blob);
-        });
-      }).then(function (res) {
-        return conEspacio(d.c, d.e, function (e) { e.ia = res === null ? 'diferido' : res; });
-      }).then(render).catch(function (err) {
-        if (err && err.sesion) return salir();
-        conEspacio(d.c, d.e, function (e) { e.ia = 'diferido'; }).then(render);
+  function fotoPrincipal(c, eid, blob, meta) {
+    var d = { c: c, e: eid };
+    return conEspacio(d.c, d.e, function (e) { e.reintentos = e.foto ? (e.reintentos || 0) + 1 : 0; e.foto = blob; e.ia = 'revisando'; e.justificacion = ''; e.fotoGaleria = !!(meta && meta.galeria); }).then(function () {
+      render();
+      var sv = S.cache[d.c], esp = (sv.espacios || []).find(function (x) { return x.id === d.e; }) || {};
+      return borrador(d.c).then(function (b) {
+        var e = b.espacios[d.e];
+        return API.validarEspacio(Object.assign({ codigo_servicio: d.c, property_id: sv.propiedad, space_id: d.e, space_name: esp.nombre || d.e, master_url: esp.master || '', tipo_servicio: sv.tipo, reintento: e.reintentos || 0, usuario_email: S.usuario.email, usuario_nombre: S.usuario.nombre }, datosOrigen(meta)), blob);
       });
+    }).then(function (res) {
+      return conEspacio(d.c, d.e, function (e) { e.ia = res === null ? 'diferido' : res; });
+    }).then(render).catch(function (err) {
+      if (err && err.sesion) return salir();
+      conEspacio(d.c, d.e, function (e) { e.ia = 'diferido'; }).then(render);
     });
+  }
+  // La primera foto va a la IA; si eligen varias de la galería, las demás pasan como fotos adicionales del espacio.
+  ACT.foto = function (d) {
+    tomarFoto(d.c, function (blob, meta) { return meta && meta.indice > 0 ? agregarExtra(d.c, d.e, blob, meta) : fotoPrincipal(d.c, d.e, blob, meta); }, true);
   };
   ACT.pMarca = function (d) {
     conEspacio(d.c, d.e, function (e) { var r = e.puntos[d.p] = e.puntos[d.p] || {}; r.estado = r.estado === d.v ? null : d.v; }).then(render);
@@ -1126,7 +1185,7 @@
   ACT.invMenos = function (d) { invCambio(d.c, function (b) { var it = INV_SECCIONES.filter(function (x) { return x.id === d.s; })[0].items[+d.i]; b.items[d.s] = b.items[d.s] || {}; b.items[d.s][it] = Math.max(0, (b.items[d.s][it] || 0) - 1); }); };
   ACT.invFoto = function (d) {
     var sv = S.cache[d.c] || {};
-    tomarFoto((sv.propiedad || '') + ' · Inventario', function (blob) { invCambio(d.c, function (b) { (b.fotos[d.s] = b.fotos[d.s] || []).push(blob); }); });
+    tomarFoto((sv.propiedad || '') + ' · Inventario', function (blob) { invCambio(d.c, function (b) { (b.fotos[d.s] = b.fotos[d.s] || []).push(blob); }); }, true);
   };
   ACT.invQuitar = function (d) { invCambio(d.c, function (b) { (b.fotos[d.s] || []).splice(+d.i, 1); }); };
   IN.invNotas = function (d, el) { invBorrador(d.c).then(function (b) { b.notas = el.value; return invGuardar(d.c, b); }); };
@@ -1589,7 +1648,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v37';
+  var VERSION = 'v38';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {

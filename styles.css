@@ -38,6 +38,7 @@ main{flex:1;padding:18px 18px 96px;display:flex;flex-direction:column;gap:14px}
 .prop{font-size:17px;line-height:22px;font-weight:500}
 .tag{font-size:12px;line-height:16px;padding:2px 10px;border-radius:999px;background:var(--caliza)}
 .tag.tipo{border:1px solid var(--cenote);color:var(--cenote-osc);background:none}
+.card.curso{border-top:2px solid var(--cenote);background:var(--cenote-t)}
 .tag.llegada{background:var(--miel-t)}.tag.salida{background:var(--selva-t)}.tag.cambio{background:var(--palo-t)}.tag.nuevo{background:var(--cenote-t)}.tag.cancel{background:var(--piedra)}
 .pill{font-size:12px;line-height:16px;padding:2px 8px;border-radius:999px;background:var(--caliza)}
 .pill.curso{background:var(--cenote-t)}.pill.hecho{background:var(--selva-t)}.pill.revisar{background:var(--palo-t)}

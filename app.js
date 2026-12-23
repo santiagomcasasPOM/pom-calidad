@@ -801,7 +801,8 @@
     // Con señal, lo más probable es eso: la función todavía no está instalada.
     if (!e || !e.status) return navigator.onLine === false
       ? 'Estás sin señal. Intenta de nuevo cuando tengas conexión.'
-      : 'El servidor no respondió a esta función. Lo más probable es que todavía no esté instalada en n8n: avísale a Alfonso. Si sigue pasando con buena señal, intenta en unos minutos.';
+      : 'El sistema no está respondiendo en este momento. Lo que ya guardaste en el teléfono se envía solo cuando vuelva. Si dura más de 15 minutos, avísale a Alfonso.';
+    if (e.status === 402 || e.status === 429 || e.status >= 500) return 'El sistema no está respondiendo en este momento (' + e.status + '). Lo que ya guardaste en el teléfono se envía solo cuando vuelva. Si dura más de 15 minutos, avísale a Alfonso.';
     if (e.status === 404) return 'Esta función todavía no está activa en el servidor (falta instalarla en n8n). Avísale a Alfonso.';
     if (e.status === 403) return 'Tu usuario no tiene permiso para hacer esto.';
     if (e.status === 409) return 'El servicio ya no se puede cambiar: está en curso, terminado o cancelado.';
@@ -1675,7 +1676,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v43';
+  var VERSION = 'v44';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {

@@ -53,12 +53,16 @@
   var enviando = false;
   function encolar(path, campos, archivos) {
     return Store.colaAgregar({ path: path, campos: campos, archivos: archivos || [] }).then(function () {
-      procesarCola();
+      procesarCola(true);
       return { ok: true, encolado: true };
     });
   }
-  function procesarCola() {
+  // Si n8n no responde, se espera cada vez más entre intentos (1, 2, 5, 15 y 30 min) para no gastar ejecuciones.
+  // Un envío nuevo o volver a tener señal fuerza un intento enseguida.
+  var fallos = 0, proximo = 0, ESPERAS = [1, 2, 5, 15, 30];
+  function procesarCola(forzar) {
     if (enviando || !navigator.onLine) return Promise.resolve();
+    if (forzar !== true && Date.now() < proximo) return Promise.resolve();
     enviando = true;
     return Store.colaTodo().then(function (items) {
       var p = Promise.resolve();
@@ -69,9 +73,11 @@
         });
       });
       return p;
-    }).catch(function () {}).then(function () { enviando = false; API.alCambiarCola && API.alCambiarCola(); });
+    }).then(function () { fallos = 0; proximo = 0; }, function () {
+      fallos++; proximo = Date.now() + ESPERAS[Math.min(fallos, ESPERAS.length) - 1] * 60000;
+    }).then(function () { enviando = false; API.alCambiarCola && API.alCambiarCola(); });
   }
-  window.addEventListener('online', function () { procesarCola(); });
+  window.addEventListener('online', function () { procesarCola(true); });
   setInterval(procesarCola, 60000);
 
   // ---------- datos de demostración ----------

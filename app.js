@@ -1016,8 +1016,15 @@
     var c = GAN_CACHE[PREMIOS_EQUIPO];
     if (c && Date.now() - c.t < 180000) return pintaGanancias(c);
     cargando();
-    API.ganancias(PREMIOS_EQUIPO).then(function (r) { return { t: Date.now(), real: true, datos: ganDesdeServidor(r) }; }, function () { return { t: Date.now(), real: false }; })
-      .then(function (x) { GAN_CACHE[PREMIOS_EQUIPO] = x; pintaGanancias(x); });
+    // Si n8n no tiene "ganancias" todavía, o contesta algo incompleto, se muestra el ejemplo: nunca se queda en "Cargando".
+    API.ganancias(PREMIOS_EQUIPO).then(function (r) {
+      if (!r || !Array.isArray(r.dias) || !r.dias.length || !Array.isArray(r.semanas) || !r.semanas.length) return { t: Date.now(), real: false };
+      return { t: Date.now(), real: true, datos: ganDesdeServidor(r) };
+    }, function () { return { t: Date.now(), real: false }; })
+      .then(function (x) {
+        try { pintaGanancias(x); GAN_CACHE[PREMIOS_EQUIPO] = x; }
+        catch (e) { var y = { t: Date.now(), real: false }; GAN_CACHE[PREMIOS_EQUIPO] = y; pintaGanancias(y); }
+      }).catch(error);
   }
   function pintaGanancias(cache) {
     var eq = PREMIOS_EQUIPO, real = cache && cache.real;
@@ -1653,7 +1660,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v41';
+  var VERSION = 'v42';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {

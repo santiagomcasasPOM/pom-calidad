@@ -725,6 +725,7 @@
     API.miPago().then(function (p) {
       var monto = function (m) { return typeof m === 'number' ? '$' + m.toLocaleString('es-MX') : '[Tarifa]'; };
       pinta(top() + avisos() + '<main><div class="head"><span class="lbl">' + esc(S.usuario.equipo) + ' · ' + esc(p.corte) + '</span><h1 class="disp">Mi pago</h1></div>' +
+        '<a class="card" href="#/ganancias" style="background:var(--tinta);color:var(--sobre);border:0;gap:4px"><div class="row"><span style="font-size:16px">Ganancias y premios</span><span style="color:var(--laton)">Ver →</span></div><span style="font-size:13px;opacity:.8">Lo que lleva ganado tu equipo, día por día, y los retos de la semana.</span></a>' +
         '<div class="card" style="border-top:2px solid var(--cenote)"><span class="lbl">Total a pagar · ' + esc(p.pago) + '</span><span style="font-size:40px;line-height:46px;font-weight:300">' + (typeof p.total === 'number' ? '$' + p.total.toLocaleString('es-MX') : '$ —') + ' MXN</span><span class="muted">' + p.servicios.length + ' servicios aprobados' + (p.compras.length ? ' + ' + p.compras.length + ' compras' : '') + '. ' + (typeof p.total === 'number' ? 'El viernes recibes el PDF por correo.' : 'Los montos aparecen cuando se carguen las tarifas del equipo.') + '</span>' + (p.pdf ? '<a class="btn sec2 sm" href="' + esc(p.pdf) + '" target="_blank" rel="noopener">Descargar PDF</a>' : '') + '</div>' +
         '<section class="sec"><span class="lbl">Servicios aprobados</span><div class="list">' + p.servicios.map(function (s) { return '<div style="display:grid;grid-template-columns:1fr auto;gap:2px 10px"><span style="font-size:14px">' + esc(s.propiedad) + '</span><span class="muted">' + monto(s.monto) + '</span><span class="muted" style="font-size:12px">' + esc(s.tipo + ' · ' + (s.tamano || '') + ' · ' + fechaCorta(s.fechaISO)) + '</span></div>'; }).join('') + '</div></section>' +
         (p.compras.length ? '<section class="sec"><span class="lbl">Compras a reembolsar</span><div class="list">' + p.compras.map(function (c) { return '<div class="row"><span style="font-size:14px">' + esc(c.descripcion) + '</span><span class="muted">' + monto(c.monto) + '</span></div>'; }).join('') + '</div></section>' : '') +
@@ -995,6 +996,7 @@
     var det = {};
     Object.keys(r.detalle || {}).forEach(function (f) { det[dd(f)] = (r.detalle[f] || []).map(function (x) { return x.premio ? ['Premio', x.concepto, x.monto, 1] : [x.propiedad, x.tipo, x.monto]; }); });
     var g = {
+      aviso: r.aviso || '',
       vsAnterior: r.vsAnterior || 0, reembolsos: r.reembolsos || 0, cobro: r.cobro || 'viernes', rango: r.rango, mes: r.mes, mesAnterior: r.mesAnterior, cierreSemana: r.cierreSemana, cierreMes: r.cierreMes,
       dias: (r.dias || []).map(function (d) { return [d.dia, dd(d.fecha), d.servicios || 0, d.valor || 0, d.premios || 0, d.fecha === hoy() ? 'hoy' : null, d.programadoServicios || 0, d.programadoValor || 0]; }),
       detalle: det,
@@ -1011,8 +1013,11 @@
     };
     return { g: g, pd: pd, reglas: r.reglas || null };
   }
+  // Ganancias: coordinación (vista de cualquier equipo) y personas del equipo que ven pagos (solo su equipo y solo datos reales).
+  function puedeGanancias() { return esCoord() || (!!S.usuario && S.usuario.rol === 'operativo' && verPagos()); }
   function vistaGanancias() {
-    if (!esCoord()) return ir('#/hoy');
+    if (!puedeGanancias()) return ir('#/hoy');
+    if (!esCoord()) PREMIOS_EQUIPO = S.usuario.equipo;
     var c = GAN_CACHE[PREMIOS_EQUIPO];
     if (c && Date.now() - c.t < 180000) return pintaGanancias(c);
     cargando();
@@ -1028,6 +1033,12 @@
   }
   function pintaGanancias(cache) {
     var eq = PREMIOS_EQUIPO, real = cache && cache.real;
+    if (!esCoord() && !real) {
+      return pinta(top({ back: '#/pago', sup: nombreEquipo(eq), titulo: 'Ganancias' }) + avisos() +
+        '<main><div class="card" style="gap:8px"><span style="font-size:16px">Tus ganancias se están preparando</span><span class="muted">Aquí vas a ver lo que lleva ganado tu equipo en servicios y premios. Si no aparece en unos minutos, desliza hacia abajo para actualizar.</span></div>' +
+        '<a class="btn sec2" href="#/pago">Ver Mi pago</a></main>' + tabs('pago'));
+    }
+    if (!GANANCIAS_EJEMPLO[eq] && !real) eq = PREMIOS_EQUIPO = 'Limpi-Ar';
     var g = real ? cache.datos.g : GANANCIAS_EJEMPLO[eq], pd = real ? cache.datos.pd : PREMIOS_EJEMPLO[eq];
     if (real && cache.datos.reglas) PREMIOS_REGLAS_EQ[eq] = cache.datos.reglas;
     var R = reglasDe(eq, pd.semanaServ), sem = GAN_PERIODO === 'semana';
@@ -1103,7 +1114,7 @@
       (function () { var x = rachaSig(R, pd.rachaServ, pd.rachaNivel); return x ? ['llama', 'Racha · nivel ' + x.nivel, x.hecho, x.serv, 'en ' + x.dias + ' días seguidos', x.monto] : ['llama', 'Racha · máxima', 1, 1, 'nivel máximo', 0]; })(),
       ['lupa', 'Ojo de mantenimiento', pd.semana.embudo[3], pd.semana.embudo[1], 'aprobados ya resueltos', R.hallazgo]
     ];
-    var retosH = '<section class="sec"><div class="row"><span class="lbl">Retos activos</span><a href="#/premios" class="muted" style="font-size:12px">Ver todos →</a></div>' +
+    var retosH = '<section class="sec"><div class="row"><span class="lbl">Retos activos</span>' + (esCoord() ? '<a href="#/premios" class="muted" style="font-size:12px">Ver todos →</a>' : '') + '</div>' +
       '<div style="display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory">' + retos.map(function (r) {
         var falta = Math.max(0, r[3] - r[2]);
         return '<div class="card" style="width:156px;min-width:156px;flex:none;scroll-snap-align:start;align-items:flex-start;gap:6px">' + anillo(r[2], r[3], r[0]) +
@@ -1130,11 +1141,15 @@
       '<div class="list">' + filas + '</div>' +
       '<span class="lbl" style="margin-top:8px">Pagos anteriores</span><div class="list">' + pagos.map(function (x) { return '<div class="row"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px">Semana ' + esc(x[0]) + '</span><span class="muted" style="font-size:12px">' + esc(x[1]) + ' · ' + x[2] + ' servicios · ' + (x[4] ? '<a href="' + esc(x[4]) + '" target="_blank" rel="noopener">PDF</a>' : 'PDF') + '</span></div><span style="font-size:14px;font-variant-numeric:tabular-nums">' + $(x[3]) + '</span></div>'; }).join('') + '</div></section>';
     var selector = '<div class="chips" style="justify-content:center">' + Object.keys(GANANCIAS_EJEMPLO).map(function (e) { return '<button class="chip ' + (e === eq ? '' : 'off') + '" data-act="ganEquipo" data-v="' + esc(e) + '">' + esc(e === 'Kaoba Team' ? 'K Team' : e) + '</button>'; }).join('') + '</div>';
-    pinta(top({ back: '#/indicadores', sup: 'Vista previa', titulo: 'Ganancias' }) +
-      '<div class="banner demo" style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap"><span>Solo coordinación · ' + (real ? 'datos reales' : 'datos de ejemplo (falta instalar en n8n)') + '</span>' + selector + '</div>' + hero +
-      '<main style="padding-bottom:110px">' + det + recibo + retosH + billetera +
+    var cabeza = esCoord()
+      ? top({ back: '#/indicadores', sup: real ? 'Datos reales' : 'Vista previa', titulo: 'Ganancias' }) +
+        '<div class="banner demo" style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap"><span>Coordinación · ' + (real ? 'datos reales' : 'datos de ejemplo (n8n no respondió)') + '</span>' + selector + '</div>'
+      : top({ back: '#/pago', sup: nombreEquipo(eq), titulo: 'Ganancias' }) + avisos();
+    var avisoT = g.aviso ? '<div class="card" style="background:var(--miel-t);border:0"><span style="font-size:14px">' + esc(g.aviso) + '</span><span class="muted" style="font-size:12px">Los montos aparecen cuando coordinación apruebe las tarifas del equipo.</span></div>' : '';
+    pinta(cabeza + hero +
+      '<main style="padding-bottom:110px">' + avisoT + det + recibo + retosH + billetera +
       '<p class="muted" style="font-size:12px;line-height:17px;margin:0;text-align:center">Se paga al equipo completo cada viernes. Los premios se pagan cuando el trabajo ya se cobró al propietario o al huésped.</p>' +
-      '</main>' + tabs('ind'));
+      '</main>' + tabs(esCoord() ? 'ind' : 'pago'));
     var el = document.getElementById('ganTotal'); if (!el) return;
     var fin = Number(el.getAttribute('data-v')) || 0, t0 = null;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = $(fin); return; }
@@ -1660,7 +1675,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v42';
+  var VERSION = 'v43';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {

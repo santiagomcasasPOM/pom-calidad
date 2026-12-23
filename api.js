@@ -18,10 +18,11 @@
   }
   function headers() { return sesion && sesion.token ? { Authorization: 'Bearer ' + sesion.token } : {}; }
 
-  // Si n8n no responde en 20 s, se corta y la pantalla ofrece "Reintentar" en vez de quedarse cargando.
-  function conTiempo(opts) {
+  // Si n8n no responde a tiempo, se corta y la pantalla ofrece "Reintentar" en vez de quedarse cargando.
+  // Lecturas: 20 s. Envíos (cierre con fotos, reportes): 45 s, porque el cierre tarda ~16 s y con mala señal pasaba los 20.
+  function conTiempo(opts, ms) {
     if (typeof AbortController === 'undefined') return opts;
-    var ac = new AbortController(); setTimeout(function () { ac.abort(); }, 20000);
+    var ac = new AbortController(); setTimeout(function () { ac.abort(); }, ms || 20000);
     opts.signal = ac.signal; return opts;
   }
   function getJSON(path, q) {
@@ -38,7 +39,7 @@
       fd.append(k, typeof v === 'object' && v !== null ? JSON.stringify(v) : (v == null ? '' : String(v)));
     });
     (archivos || []).forEach(function (a) { fd.append(a.campo, a.blob, a.nombre || (a.campo + '.jpg')); });
-    return fetch(url(path), conTiempo({ method: 'POST', headers: headers(), body: fd })).then(function (r) {
+    return fetch(url(path), conTiempo({ method: 'POST', headers: headers(), body: fd }, 45000)).then(function (r) {
       if (r.status === 401) { var e = new Error('sesion'); e.sesion = true; throw e; }
       if (!r.ok) {
         var e = new Error('HTTP ' + r.status); e.status = r.status;

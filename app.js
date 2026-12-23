@@ -385,7 +385,7 @@
         '<div class="kpis" style="grid-template-columns:' + (verPagos() ? '1fr 1fr' : '1fr') + '"><div style="border-top:0"><span class="lbl">Horario</span><span style="font-size:15px;color:var(--tinta)">' + esc(fechaCorta(sv.fechaISO)) + ' · ' + esc(sv.inicio) + ' – ' + esc(sv.fin) + '</span>' + (esCoord() && editable(sv) ? '<a href="#/editar/' + esc(codigo) + '" style="font-size:13px;color:var(--cenote);text-decoration:underline;padding-top:2px">' + (esExterno(sv.equipo) ? 'Cambiar fecha, horario o equipo' : 'Cambiar fecha u horario') + '</a>' : '') + '</div>' + (verPagos() ? '<div style="border-top:0"><span class="lbl">' + (esCoord() ? 'Costo del servicio' : 'Tu pago') + '</span><span style="font-size:15px;color:var(--tinta)">' + (esExterno(sv.equipo) ? (sv.costoExterno ? '$' + Number(sv.costoExterno).toLocaleString('es-MX') + ' MXN · externo' : 'Costo por acordar') : (typeof sv.tarifa === 'number' ? '$' + sv.tarifa.toLocaleString('es-MX') + ' MXN' : 'Tarifa pendiente')) + '</span></div>' : '') + '</div>' +
         (sv.nota ? '<section class="sec"><span class="lbl">Nota del coordinador</span><p class="card" style="margin:0;font-size:15px;line-height:22px">' + esc(sv.nota) + '</p></section>' : '') +
         '<section class="sec"><span class="lbl">Acceso</span><span class="muted">Consultar el canal seguro. La app no guarda códigos.</span></section>' +
-        (esExterno(sv.equipo) ? '<section class="sec"><span class="lbl">Proveedor externo</span><span class="muted">' + esc(nombreEquipo(sv.equipo).replace('Externo · ', '')) + ' no usa la app. Mándale el servicio por WhatsApp y, al terminar, ciérralo con sus fotos.</span></section>' : '<section class="sec"><span class="lbl">¿Quién trabajó?</span><div class="chips">' + miembros.map(function (m) { var on = quien.indexOf(m) >= 0; return '<button class="chip ' + (on ? '' : 'off') + '" data-act="quien" data-c="' + esc(codigo) + '" data-n="' + esc(m) + '" aria-pressed="' + on + '">' + esc(m) + '</button>'; }).join('') + '<button class="chip off" data-act="quienOtro" data-c="' + esc(codigo) + '">+ Otra persona</button></div></section>') +
+        (esExterno(sv.equipo) ? '<section class="sec"><span class="lbl">Proveedor externo</span><span class="muted">' + esc(nombreEquipo(sv.equipo).replace('Externo · ', '')) + ' no usa la app. Mándale el servicio por WhatsApp y, al terminar, ciérralo con sus fotos.</span>' + (quien.length && esCoord() ? '<div style="margin-top:10px;display:flex;flex-direction:column;gap:6px"><span class="muted">Todavía figuran en «¿Quién trabajó?»: ' + esc(quien.join(', ')) + '. Si lo hizo el proveedor, quítalas para que no se les liquide.</span><button class="btn sec2" data-act="quienVaciar" data-c="' + esc(codigo) + '">Quitar del servicio</button></div>' : '') + '</section>' : '<section class="sec"><span class="lbl">¿Quién trabajó?</span><div class="chips">' + miembros.map(function (m) { var on = quien.indexOf(m) >= 0; return '<button class="chip ' + (on ? '' : 'off') + '" data-act="quien" data-c="' + esc(codigo) + '" data-n="' + esc(m) + '" aria-pressed="' + on + '">' + esc(m) + '</button>'; }).join('') + '<button class="chip off" data-act="quienOtro" data-c="' + esc(codigo) + '">+ Otra persona</button></div></section>') +
         (sv.hallazgos && sv.hallazgos.length ? '<section class="sec"><span class="lbl">Últimos hallazgos de esta propiedad</span><div class="list">' + sv.hallazgos.map(function (h) { return '<div><div style="font-size:14px">' + esc(h.texto) + '</div><div class="muted" style="font-size:12px">' + esc(h.detalle) + '</div></div>'; }).join('') + '</div></section>' : '') +
         '</main><div class="foot">' + accion + (esExterno(sv.equipo) && esCoord() && sv.estado !== 'REALIZADO' && sv.estado !== 'CANCELADO' ? '' : esCoord() && editable(sv) ? '<a class="btn sec2" href="#/editar/' + esc(codigo) + '">Editar fecha, horario o equipo</a>' : '<a class="btn sec2" href="#/reportar?s=' + esc(codigo) + '">Reportar mantenimiento o faltante</a>') + '</div>');
     }).catch(error);
@@ -429,6 +429,9 @@
   var MIEMBROS_EQUIPO = { 'Limpi-Ar': ['Lucero', 'Gisella', 'Sofía'], 'Kaoba Team': ['Guadalupe', 'Jesica'] };
   function esNombreCoord(n) { return /^\s*(alfonso|santiago|serena)\b/i.test(n || '') || /sof[ií]a\s+alcaraz/i.test(n || '') || /pom-rentals\.com/i.test(n || ''); }
   function sinCoord(l) { return (l || []).filter(function (n) { return n && !esNombreCoord(n); }); }
+  ACT.quienVaciar = function (d) {
+    return borrador(d.c).then(function (b) { b.quien = []; return guardar(d.c, b).then(function () { API.quienTrabajo(d.c, []); toast('Listo: ya no figuran en este servicio.'); render(); }); });
+  };
   ACT.quien = function (d) {
     borrador(d.c).then(function (b) {
       var sv = S.cache[d.c] || {}, q = sinCoord(b.quien || sv.quienTrabajo || []), i = q.indexOf(d.n);
@@ -1650,7 +1653,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v40';
+  var VERSION = 'v41';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {

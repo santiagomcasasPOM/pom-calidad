@@ -25,14 +25,19 @@
     var ac = new AbortController(); setTimeout(function () { ac.abort(); }, ms || 20000);
     opts.signal = ac.signal; return opts;
   }
+  // Registro de las últimas llamadas a n8n (para la pantalla Mi cuenta → Diagnóstico).
+  var REG = [];
+  function anotar(path, t0, estado) { REG.unshift({ path: path, ms: Date.now() - t0, estado: estado, hora: new Date().toTimeString().slice(0, 8) }); if (REG.length > 25) REG.length = 25; }
   var ultimaEscritura = 0; // cualquier envío (editar, cancelar, cerrar…) obliga a pedir el plan de nuevo
   function clavePlan(desde, hasta) { return 'cplan:' + ((sesion && sesion.usuario && sesion.usuario.email) || '') + ':' + desde + ':' + hasta; }
-  function getJSON(path, q) {
-    return fetch(url(path, q), conTiempo({ headers: headers() })).then(function (r) {
+  function getJSON(path, q, ms) {
+    var t0 = Date.now();
+    return fetch(url(path, q), conTiempo({ headers: headers() }, ms)).then(function (r) {
+      anotar(path, t0, r.status);
       if (r.status === 401) { var e = new Error('sesion'); e.sesion = true; throw e; }
       if (!r.ok) { var e2 = new Error('HTTP ' + r.status); e2.status = r.status; throw e2; }
       return r.json();
-    });
+    }, function (e) { anotar(path, t0, e && e.name === 'AbortError' ? 'tardó demasiado' : 'sin conexión'); throw e; });
   }
   function post(path, campos, archivos) {
     var fd = new FormData();
@@ -42,14 +47,16 @@
     });
     (archivos || []).forEach(function (a) { fd.append(a.campo, a.blob, a.nombre || (a.campo + '.jpg')); });
     ultimaEscritura = Date.now();
+    var t0 = Date.now();
     return fetch(url(path), conTiempo({ method: 'POST', headers: headers(), body: fd }, 45000)).then(function (r) {
+      anotar(path, t0, r.status);
       if (r.status === 401) { var e = new Error('sesion'); e.sesion = true; throw e; }
       if (!r.ok) {
         var e = new Error('HTTP ' + r.status); e.status = r.status;
         return r.json().then(function (j) { e.detalle = j && (j.error || j.mensaje || j.message); throw e; }, function () { throw e; });
       }
       return r.json().catch(function () { return { ok: true }; });
-    });
+    }, function (e) { anotar(path, t0, e && e.name === 'AbortError' ? 'tardó demasiado' : 'sin conexión'); throw e; });
   }
 
   // ---------- cola sin señal ----------
@@ -281,6 +288,7 @@
       return Store.get(clavePlan(desde, hasta)).then(function (x) { if (!x || Date.now() - x.t >= 12 * 3600000) return null; x.r._edad = x.t < ultimaEscritura ? 1e12 : Date.now() - x.t; return x.r; }).catch(function () { return null; });
     },
     colaEstado: function () { return colaEstado; },
+    registro: function () { return REG.slice(); },
     servicio: function (codigo) {
       if (C.DEMO) return espera(200).then(function () {
         return demoEditados().then(function (todos) {
@@ -441,7 +449,7 @@
     // Ganancias y premios con datos reales (n8n, punto 15). Si la función no está instalada, la app usa el ejemplo.
     ganancias: function (equipo) {
       if (C.DEMO) return Promise.reject(Object.assign(new Error('demo'), { demo: true }));
-      return getJSON('ganancias', equipo ? { equipo: equipo } : {});
+      return getJSON('ganancias', equipo ? { equipo: equipo } : {}, 40000);
     },
     subirTicket: function (campos, foto) {
       return encolar('subir-ticket', campos, [{ campo: 'ticket', blob: foto, nombre: 'ticket.jpg' }]);

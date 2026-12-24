@@ -279,10 +279,29 @@
     }).then(function () { ir('#/hoy'); }).catch(function () { listo(); toast('El código no es válido o venció. Pide uno nuevo si hace falta.'); });
   };
   ACT.loginOtro = function () { vistaLogin(1); };
-  ACT.cuenta = function () {
-    var u = S.usuario || {};
-    dialogo({ titulo: u.nombre || 'Mi cuenta', texto: (u.equipo || '') + '\n' + (u.email || ''), aceptar: 'Cerrar sesión', cancelar: 'Volver' }).then(function (ok) { if (ok) salir(); });
-  };
+  ACT.cuenta = function () { ir('#/cuenta'); };
+  // Mi cuenta: datos de la persona y un diagnóstico simple (versión, conexión y cuánto tardó cada llamada a n8n).
+  function vistaCuenta() {
+    var u = S.usuario || {}, reg = API.registro ? API.registro() : [], ce = API.colaEstado ? API.colaEstado() : {};
+    var sw = !('serviceWorker' in navigator) ? 'no disponible' : navigator.serviceWorker.controller ? 'activa' : 'instalándose';
+    var filas = reg.map(function (x) {
+      var mal = typeof x.estado !== 'number' || x.estado >= 400, lento = x.ms > 8000;
+      return '<div class="row" style="font-size:13px;padding:4px 0;border-bottom:1px solid var(--piedra)"><span>' + esc(x.hora) + ' · ' + esc(x.path) + '</span><span style="color:' + (mal ? 'var(--palo)' : lento ? 'var(--laton)' : 'inherit') + '">' + (x.ms / 1000).toFixed(1) + ' s · ' + esc(String(x.estado)) + '</span></div>';
+    }).join('') || '<span class="muted">Todavía no hubo llamadas en esta sesión.</span>';
+    pinta(top({ back: '#/hoy', sup: 'Mi cuenta', titulo: u.nombre || 'Mi cuenta' }) + avisos() + '<main>' +
+      '<div class="card" style="gap:4px"><span>' + esc(nombreEquipo(u.equipo || '')) + '</span><span class="muted">' + esc(u.email || '') + '</span></div>' +
+      '<section class="sec"><span class="lbl">Diagnóstico</span><div class="card" style="gap:2px;font-size:13px">' +
+      '<div class="row"><span>Versión</span><span>' + esc(VERSION) + '</span></div>' +
+      '<div class="row"><span>Copia en el teléfono</span><span>' + esc(sw) + '</span></div>' +
+      '<div class="row"><span>Conexión</span><span>' + (navigator.onLine ? 'con señal' : 'sin señal') + '</span></div>' +
+      '<div class="row"><span>Envíos pendientes</span><span>' + (S.pend || 0) + (ce.total ? ' (subiendo)' : '') + '</span></div>' +
+      '</div><span class="lbl" style="margin-top:12px;display:block">Últimas llamadas al sistema</span><div class="card" style="gap:0">' + filas + '</div>' +
+      '<span class="muted" style="font-size:12px">Si algo anda lento o falla, mándale una captura de esta pantalla a coordinación.</span></section>' +
+      '<button class="btn sec2" data-act="reparar" style="margin-top:8px">Reparar la app (vuelve a bajar sus archivos)</button>' +
+      '<button class="btn sec2" data-act="salir" style="margin-top:8px">Cerrar sesión</button></main>' + tabs(''));
+  }
+  ACT.salir = function () { dialogo({ titulo: 'Cerrar sesión', texto: 'Para volver a entrar vas a necesitar un código nuevo por correo.', aceptar: 'Cerrar sesión', cancelar: 'Volver' }).then(function (ok) { if (ok) salir(); }); };
+  ACT.reparar = function () { if (window.pomReparar) window.pomReparar(); else location.reload(); };
   function salir() { Store.del('sesion'); API.sesion(null); S.usuario = null; ir('#/login'); }
 
   // ---------- Hoy ----------
@@ -1058,24 +1077,27 @@
   function vistaGanancias() {
     if (!puedeGanancias()) return ir('#/hoy');
     if (!esCoord()) PREMIOS_EQUIPO = S.usuario.equipo;
-    var c = GAN_CACHE[PREMIOS_EQUIPO];
+    var eq = PREMIOS_EQUIPO, ruta = location.hash, c = GAN_CACHE[eq];
     if (c && Date.now() - c.t < 180000) return pintaGanancias(c);
-    cargando();
-    // Si n8n no tiene "ganancias" todavía, o contesta algo incompleto, se muestra el ejemplo: nunca se queda en "Cargando".
-    API.ganancias(PREMIOS_EQUIPO).then(function (r) {
-      if (!r || !Array.isArray(r.dias) || !r.dias.length || !Array.isArray(r.semanas) || !r.semanas.length) return { t: Date.now(), real: false };
+    // Primero la última copia guardada en el teléfono (si hay), después la nueva.
+    var guardada = Store.get('gan:' + eq).then(function (x) { if (x && x.real && location.hash === ruta && !GAN_CACHE[eq]) { pintaGanancias(x); return true; } return false; }).catch(function () { return false; });
+    guardada.then(function (hay) { if (!hay && location.hash === ruta && !GAN_CACHE[eq]) { window.__pomOK = true; $app.innerHTML = top() + '<div class="cargando" role="status"><div class="spin"></div><span class="muted">Calculando las ganancias… puede tardar hasta 30 segundos.</span></div>' + tabs(esCoord() ? 'ind' : 'pago'); } });
+    // Si n8n no responde, o contesta algo incompleto, se dice por qué (coordinación ve el ejemplo; el equipo, un aviso).
+    API.ganancias(eq).then(function (r) {
+      if (!r || !Array.isArray(r.dias) || !r.dias.length || !Array.isArray(r.semanas) || !r.semanas.length) return { t: Date.now(), real: false, motivo: 'respuesta incompleta de n8n' + (r && r.error ? ': ' + r.error : '') };
       return { t: Date.now(), real: true, datos: ganDesdeServidor(r) };
-    }, function () { return { t: Date.now(), real: false }; })
+    }, function (e) { return { t: Date.now(), real: false, motivo: e && e.name === 'AbortError' ? 'n8n tardó más de 40 s' : e && e.status ? 'n8n respondió ' + e.status : 'sin conexión con n8n' }; })
       .then(function (x) {
-        try { pintaGanancias(x); GAN_CACHE[PREMIOS_EQUIPO] = x; }
-        catch (e) { var y = { t: Date.now(), real: false }; GAN_CACHE[PREMIOS_EQUIPO] = y; pintaGanancias(y); }
+        if (location.hash !== ruta) { if (x.real) GAN_CACHE[eq] = x; return; }
+        try { pintaGanancias(x); GAN_CACHE[eq] = x; if (x.real) Store.set('gan:' + eq, x).catch(function () {}); }
+        catch (e) { var y = { t: Date.now(), real: false, motivo: 'datos de n8n con otro formato' }; GAN_CACHE[eq] = y; pintaGanancias(y); }
       }).catch(error);
   }
   function pintaGanancias(cache) {
     var eq = PREMIOS_EQUIPO, real = cache && cache.real;
     if (!esCoord() && !real) {
       return pinta(top({ back: '#/pago', sup: nombreEquipo(eq), titulo: 'Ganancias' }) + avisos() +
-        '<main><div class="card" style="gap:8px"><span style="font-size:16px">Tus ganancias se están preparando</span><span class="muted">Aquí vas a ver lo que lleva ganado tu equipo en servicios y premios. Si no aparece en unos minutos, desliza hacia abajo para actualizar.</span></div>' +
+        '<main><div class="card" style="gap:8px"><span style="font-size:16px">Tus ganancias se están preparando</span><span class="muted">Aquí vas a ver lo que lleva ganado tu equipo en servicios y premios. Si no aparece en unos minutos, desliza hacia abajo para actualizar.</span>' + (cache && cache.motivo ? '<span class="muted" style="font-size:12px">Detalle: ' + esc(cache.motivo) + '</span>' : '') + '</div>' +
         '<a class="btn sec2" href="#/pago">Ver Mi pago</a></main>' + tabs('pago'));
     }
     if (!GANANCIAS_EJEMPLO[eq] && !real) eq = PREMIOS_EQUIPO = 'Limpi-Ar';
@@ -1183,7 +1205,7 @@
     var selector = '<div class="chips" style="justify-content:center">' + Object.keys(GANANCIAS_EJEMPLO).map(function (e) { return '<button class="chip ' + (e === eq ? '' : 'off') + '" data-act="ganEquipo" data-v="' + esc(e) + '">' + esc(e === 'Kaoba Team' ? 'K Team' : e) + '</button>'; }).join('') + '</div>';
     var cabeza = esCoord()
       ? top({ back: '#/indicadores', sup: real ? 'Datos reales' : 'Vista previa', titulo: 'Ganancias' }) +
-        '<div class="banner demo" style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap"><span>Coordinación · ' + (real ? 'datos reales' : 'datos de ejemplo (n8n no respondió)') + '</span>' + selector + '</div>'
+        '<div class="banner demo" style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap"><span>Coordinación · ' + (real ? 'datos reales' : 'datos de ejemplo · ' + esc(cache.motivo || 'n8n no respondió')) + '</span>' + selector + '</div>'
       : top({ back: '#/pago', sup: nombreEquipo(eq), titulo: 'Ganancias' }) + avisos();
     var avisoT = g.aviso ? '<div class="card" style="background:var(--miel-t);border:0"><span style="font-size:14px">' + esc(g.aviso) + '</span><span class="muted" style="font-size:12px">Los montos aparecen cuando coordinación apruebe las tarifas del equipo.</span></div>' : '';
     pinta(cabeza + hero +
@@ -1715,7 +1737,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v46';
+  var VERSION = 'v47';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {
@@ -1769,6 +1791,7 @@
     else if (p[1] === 'aprobar') vistaAprobar();
     else if (p[1] === 'premios') vistaPremios();
     else if (p[1] === 'ganancias') vistaGanancias();
+    else if (p[1] === 'cuenta') vistaCuenta();
     else if (p[1] === 'inventario' && p[2]) vistaInventario(p[2]);
     else if (p[1] === 'cierre-externo' && p[2]) vistaCierreExterno(p[2]);
     else vistaHoy();

@@ -130,7 +130,8 @@
     if (iaBloquea(e)) return false;
     return ck.puntos.every(function (p) { var r = (e.puntos || {})[p.id]; return r && (r.estado === 'ok' || (r.estado === 'mal' && malCompleto(r))); });
   }
-  function malCompleto(r) { return r.tipo && r.comentario && r.comentario.trim().length > 2 && r.foto && (r.tipo !== 'faltante' || r.quien); }
+  // Falla o daño: comentario + foto obligatoria. Faltante (no hay jabón, papel…): comentario + quién lo repone; la foto es opcional.
+  function malCompleto(r) { return r.tipo && r.comentario && r.comentario.trim().length > 2 && (r.tipo === 'faltante' ? !!r.quien : !!r.foto); }
   function iaCriticos(e) { return e && e.ia && e.ia.findings ? e.ia.findings.filter(function (f) { return f.severity === 'CRITICAL'; }) : []; }
   function iaBloquea(e) { return iaCriticos(e).length > 0 && !(e.justificacion && e.justificacion.trim().length > 4); }
   function contarListos(sv, b) {
@@ -540,7 +541,7 @@
           det = '<div class="detail"><div class="opt"><button data-act="pTipo" data-c="' + esc(codigo) + '" data-e="' + esc(ck.id) + '" data-p="' + esc(p.id) + '" data-v="falla" class="' + (r.tipo === 'falla' ? 'on' : '') + '">Falla o daño</button><button data-act="pTipo" data-c="' + esc(codigo) + '" data-e="' + esc(ck.id) + '" data-p="' + esc(p.id) + '" data-v="faltante" class="' + (r.tipo === 'faltante' ? 'on' : '') + '">Faltante</button></div>' +
             (r.tipo === 'faltante' ? '<span class="muted">¿Quién lo repone?</span><div class="opt"><button data-act="pQuien" data-c="' + esc(codigo) + '" data-e="' + esc(ck.id) + '" data-p="' + esc(p.id) + '" data-v="yo" class="' + (r.quien === 'yo' ? 'on' : '') + '">Lo compro yo</button><button data-act="pQuien" data-c="' + esc(codigo) + '" data-e="' + esc(ck.id) + '" data-p="' + esc(p.id) + '" data-v="ops" class="' + (r.quien === 'ops' ? 'on' : '') + '">Que lo compre Operaciones</button></div>' : '') +
             '<textarea class="fld" style="min-height:60px" data-in="pCom" data-c="' + esc(codigo) + '" data-e="' + esc(ck.id) + '" data-p="' + esc(p.id) + '" placeholder="Qué pasa (obligatorio)">' + esc(r.comentario || '') + '</textarea>' +
-            '<div class="row" style="justify-content:flex-start">' + (r.foto ? '<img class="thumb" src="' + objURL(r.foto) + '" alt="">' : '') + '<button class="btn sec2 sm" data-act="pFoto" data-c="' + esc(codigo) + '" data-e="' + esc(ck.id) + '" data-p="' + esc(p.id) + '">' + ICON.cam + (r.foto ? 'Repetir foto' : 'Foto (obligatoria)') + '</button></div></div>';
+            '<div class="row" style="justify-content:flex-start">' + (r.foto ? '<img class="thumb" src="' + objURL(r.foto) + '" alt="">' : '') + '<button class="btn sec2 sm" data-act="pFoto" data-c="' + esc(codigo) + '" data-e="' + esc(ck.id) + '" data-p="' + esc(p.id) + '">' + ICON.cam + (r.foto ? 'Repetir foto' : r.tipo === 'faltante' ? 'Foto (opcional)' : 'Foto (obligatoria)') + '</button></div></div>';
         }
         return '<div class="item"><div class="row"><div><span style="font-size:15px;line-height:20px">' + esc(p.nombre) + '</span>' + (p.nota ? '<span class="muted" style="font-size:12px">' + esc(p.nota) + '</span>' : '') + '</div>' +
           '<button class="ck ' + (r.estado === 'ok' ? 'ok' : '') + '" data-act="pMarca" data-c="' + esc(codigo) + '" data-e="' + esc(ck.id) + '" data-p="' + esc(p.id) + '" data-v="ok" aria-label="Revisado" aria-pressed="' + (r.estado === 'ok') + '">✓</button>' +
@@ -744,7 +745,7 @@
           '<label class="f"><span class="lbl">' + (t === 'falt' ? 'Qué falta' : 'Qué pasa') + '</span><textarea class="fld" id="rDesc" placeholder="' + (t === 'falt' ? 'Ej. 2 rollos de papel, jabón de trastes' : 'Ej. fuga bajo el lavabo, ventilador no enciende') + '"></textarea></label>' +
           (t === 'mant' ? '<label class="f"><span class="lbl">Prioridad</span><select class="fld" id="rPrio"><option>BAJO - LEVE</option><option selected>INTERMEDIO</option><option>URGENTE / GRAVE</option></select></label>' :
             '<div class="sec"><span class="lbl">¿Quién lo repone?</span><div class="opt"><button data-act="rQuien" data-v="yo" class="' + (R.quien === 'yo' ? 'on' : '') + '">Lo compro yo</button><button data-act="rQuien" data-v="ops" class="' + (R.quien === 'ops' ? 'on' : '') + '">Que lo compre Operaciones</button></div><span class="muted">Si lo compras tú: hasta $500 de insumos básicos se aprueba solo. Sube el ticket después de comprar' + (verPagos() ? ' desde Mi pago' : ' o entrégalo a tu equipo') + '.</span></div>') +
-          '<div class="row" style="justify-content:flex-start">' + (R.foto ? '<img class="thumb" src="' + objURL(R.foto) + '" alt="">' : '') + '<button class="btn sec2 sm" data-act="rFoto">' + ICON.cam + (R.foto ? 'Repetir foto' : 'Tomar foto') + '</button></div>';
+          '<div class="row" style="justify-content:flex-start">' + (R.foto ? '<img class="thumb" src="' + objURL(R.foto) + '" alt="">' : '') + '<button class="btn sec2 sm" data-act="rFoto">' + ICON.cam + (R.foto ? 'Repetir foto' : R.tipo === 'falt' ? 'Tomar foto (opcional)' : 'Tomar foto') + '</button></div>';
       pinta(top() + avisos() + '<main style="padding-bottom:150px"><div class="head"><span class="lbl">Reporte rápido' + (sv ? ' · ' + esc(sv.codigo) : '') + '</span><h1 class="disp">Mantenimiento y limpieza</h1></div>' +
         '<div class="seg" role="group" aria-label="Tipo de reporte">' + seg + '</div>' +
         '<label class="f"><span class="lbl">Propiedad</span><select class="fld" id="rProp" data-in="rProp">' + (prop ? '' : '<option value="">Elige la propiedad</option>') + ordenProps(props).map(function (p) { return '<option value="' + esc(p.id) + '" ' + (p.id === prop ? 'selected' : '') + '>' + esc(p.id) + '</option>'; }).join('') + '</select></label>' +
@@ -764,7 +765,7 @@
       if (!campos.fecha_limpieza) return toast('Elige el día.');
     } else {
       var desc = v('rDesc'); if (desc.length < 3) return toast('Describe qué pasa.');
-      if (!R.foto) return toast('Toma una foto.');
+      if (R.tipo === 'mant' && !R.foto) return toast('Toma una foto del daño.');
       if (R.tipo === 'falt' && !R.quien) return toast('Indica quién lo repone.');
       Object.assign(campos, { tipo: R.tipo === 'mant' ? 'mantenimiento' : 'compra', area: v('rArea'), description: desc, priority: R.tipo === 'mant' ? v('rPrio') : '', categoria_compra: R.tipo === 'falt' ? desc : '', compra_a_cargo: R.tipo === 'falt' ? (R.quien === 'yo' ? 'Equipo' : 'Operaciones POM') : '' });
     }
@@ -1770,7 +1771,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v48';
+  var VERSION = 'v49';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {

@@ -100,7 +100,7 @@
     return new Promise(function (res, rej) {
       var img = new Image(), u = URL.createObjectURL(file);
       img.onload = function () {
-        var max = 1568, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+        var max = 1280, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
         var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
         var x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
         var d = cuando ? new Date(cuando) : new Date(), txt = d.getDate() + ' ' + MESES[d.getMonth()] + ' ' + d.getFullYear() + ' · ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') + (cuando ? ' · galería' : '') + (marca ? ' · ' + marca : '');
@@ -164,8 +164,15 @@
     var h = '';
     if (API.demo) h += '<div class="banner demo">Modo demostración: datos de ejemplo, nada se envía.</div>';
     if (!navigator.onLine) h += '<div class="banner off">Sin señal. Todo se guarda en el teléfono y se envía al volver la conexión.</div>';
-    else if (S.pend) h += '<div class="banner off">Enviando ' + S.pend + ' pendiente' + (S.pend > 1 ? 's' : '') + '…</div>';
+    else if (S.pend) h += bannerCola();
     return h;
+  }
+  // Banner de envíos: dice qué se está subiendo y cuánto falta, con una barra de avance.
+  function bannerCola() {
+    var e = API.colaEstado ? API.colaEstado() : { total: 0 }, n = S.pend;
+    var txt = e.total ? 'Subiendo ' + Math.min(e.hecho + 1, e.total) + ' de ' + e.total + ' · ' + e.que + '…' : 'Pendiente de enviar: ' + n + (n > 1 ? ' envíos' : ' envío') + '. Se manda sola en cuanto haya conexión.';
+    var pct = e.total ? Math.round(100 * e.hecho / e.total) : 0;
+    return '<div class="banner off" id="bannerCola" style="display:flex;flex-direction:column;gap:6px"><span>' + esc(txt) + '</span>' + (e.total ? '<div class="bar" style="background:rgba(0,0,0,.08)"><i style="width:' + Math.max(6, pct) + '%"></i></div>' : '') + '</div>';
   }
   // Algunas personas no ven montos ni la sección Mi pago (campo "Ver pagos" en Usuarios).
   function esCoord() { return !!S.usuario && S.usuario.rol === 'coordinador'; }
@@ -203,8 +210,8 @@
     var m = { 'PROGRAMADO': ['Programado', ''], 'EN CURSO': ['En curso', 'curso'], 'REALIZADO': ['Terminado', 'hecho'], 'REVISAR': ['En revisión', 'revisar'], 'CANCELADO': ['Cancelado', ''] }[sv.estado] || [sv.estado, ''];
     return '<span class="pill ' + m[1] + '">' + esc(m[0]) + '</span>';
   }
-  function pinta(html) { limpiarURLs(); $app.innerHTML = html; window.scrollTo(0, 0); if (html.indexOf('<nav class="tabs"') >= 0) insertarCurso(); }
-  function cargando() { $app.innerHTML = top() + '<div class="cargando" role="status" aria-live="polite"><div class="spin"></div><span class="muted">Cargando…</span></div>'; }
+  function pinta(html) { window.__pomOK = true; limpiarURLs(); $app.innerHTML = html; window.scrollTo(0, 0); if (html.indexOf('<nav class="tabs"') >= 0) insertarCurso(); }
+  function cargando() { window.__pomOK = true; $app.innerHTML = top() + '<div class="cargando" role="status" aria-live="polite"><div class="spin"></div><span class="muted">Cargando…</span></div>'; }
   function error(e) {
     if (e && e.sesion) { salir(); return; }
     var porque = !e || (!e.status && !(e instanceof TypeError) && !/fetch|network|abort/i.test(String(e.message || e.name || '')))
@@ -286,12 +293,36 @@
     if (!quedan) return '<b>✓</b><span>' + total + ' de ' + total + ' terminados</span>';
     return '<b>' + quedan + ' de ' + total + '</b><span>te ' + (quedan === 1 ? 'queda' : 'quedan') + ' hoy</span>';
   }
+  // Avisos de coordinación (Refresh por aprobar, tarifas): se guardan 10 min y nunca frenan la pantalla.
+  var AVISOS_HOY = { t: 0, h: '' };
+  function avisosHoy() {
+    if (Date.now() - AVISOS_HOY.t < 10 * 60000) return Promise.resolve(AVISOS_HOY.h);
+    return Promise.all([conTope(avisoAprobar(), 10000), conTope(avisoTarifas(), 10000)]).then(function (a) { AVISOS_HOY = { t: Date.now(), h: a.join('') }; return AVISOS_HOY.h; });
+  }
+  // Hoy abre al instante con la última copia guardada y se actualiza sola cuando llega la nueva.
   function vistaHoy() {
-    cargando();
-    var d = hoy();
-    var aviso = '';
-    var avisosP = Promise.all([conTope(avisoAprobar(), 6000), conTope(avisoTarifas(), 6000)]).then(function (a) { aviso = a.join(''); });
-    Promise.all([API.plan(d, d), avisosP]).then(function (r) { return r[0]; }).then(function (r) { return marcarTerminados(r.servicios); }).then(function (lista) {
+    var d = hoy(), ruta = location.hash || '#/hoy', fresco = false, mostrado = null;
+    var sigue = function () { return (location.hash || '#/hoy') === ruta; };
+    API.planGuardado(d, d).then(function (c) {
+      if (fresco || !sigue()) return;
+      if (c) { mostrado = JSON.stringify(c.servicios || []); hoyPintar(c, d, c._edad > 60000); } else cargando();
+      return c && c._edad <= 60000 ? 'reciente' : null;
+    }).then(function (rec) { if (rec) return; return API.plan(d, d); }).then(function (r) {
+      if (!r) return;
+      fresco = true; if (!sigue()) return;
+      var nuevo = JSON.stringify(r.servicios || []);
+      if (mostrado === nuevo) { var a = document.getElementById('actualizando'); if (a) a.remove(); return; }
+      var y = mostrado ? window.scrollY : 0;
+      return hoyPintar(r, d, false).then(function () { if (y) window.scrollTo(0, y); });
+    }).catch(function (e) {
+      if (mostrado && !(e && e.sesion)) { var a = document.getElementById('actualizando'); if (a) a.textContent = 'Sin conexión: mostrando lo último guardado'; return; }
+      error(e);
+    });
+    avisosHoy().then(function (h) { var el = document.getElementById('avisosHoy'); if (el) el.innerHTML = h; });
+  }
+  function hoyPintar(r, d, deCopia) {
+    var aviso = '<div id="avisosHoy">' + AVISOS_HOY.h + '</div>';
+    return marcarTerminados(r.servicios).then(function (lista) {
       var ss = lista.sort(function (a, b) { return a.inicio < b.inicio ? -1 : 1; });
       return Promise.all(ss.map(function (sv) { return borrador(sv.codigo).then(function (b) { sv._b = b; return sv; }); }));
     }).then(function (ss) {
@@ -305,7 +336,7 @@
         return '<a class="card" href="#/s/' + esc(sv.codigo) + '"><div class="row"><span class="muted">' + esc(sv.inicio) + ' – ' + esc(sv.fin) + '</span>' + estadoPill(sv._b.iniciado && sv.estado === 'PROGRAMADO' ? Object.assign({}, sv, { estado: 'EN CURSO' }) : sv) + '</div>' +
           '<span class="prop">' + esc(sv.propiedad) + '</span><div class="wrap"><span class="tag tipo">' + esc(sv.tipo) + '</span>' + (esCoord() && sv.equipo ? '<span class="tag">' + esc(sv.equipo === 'Kaoba Team' ? 'K Team' : sv.equipo) + '</span>' : '') + etiqueta(sv) + '</div>' + progreso + '</a>';
       }).join('') || '<div class="card"><span class="muted">No tienes servicios hoy.</span></div>';
-      pinta(top() + avisos() + '<main><div class="head"><span class="lbl">' + esc(fechaLarga(d)) + ' · ' + esc(nombreEquipo(S.usuario.equipo)) + '</span><h1 class="disp">Hoy</h1></div>' +
+      pinta(top() + avisos() + '<main><div class="head"><span class="lbl">' + esc(fechaLarga(d)) + ' · ' + esc(nombreEquipo(S.usuario.equipo)) + '</span><h1 class="disp">Hoy</h1>' + (deCopia ? '<span class="muted" id="actualizando" style="font-size:12px">Actualizando…</span>' : '') + '</div>' +
         '<div class="kpis"' + (verPagos() ? '' : ' style="grid-template-columns:1fr 1fr"') + '><div>' + quedanHtml(activos) + '</div><div><b>' + llegan + '</b><span>llegan hoy</span></div>' + (verPagos() ? '<div><b>' + cobro + '</b><span>' + (esCoord() ? 'costo externo hoy' : 'a cobrar hoy') + '</span></div>' : '') + '</div>' +
         (esCoord() ? '<button class="btn" data-act="nuevoServicio" style="margin-bottom:4px">+ Nuevo servicio</button>' : '') + aviso + lista + '</main>' + tabs('hoy'));
     }).catch(error);
@@ -314,10 +345,18 @@
   // ---------- Semana ----------
   // Mi semana: 7 días por defecto; con "Ver 7 días más" se amplía a 14. La elección queda recordada en el teléfono.
   function diasVista() { try { return localStorage.getItem('pom.semana14') === '1' ? 14 : 7; } catch (x) { return 7; } }
+  // Semana abre al instante con la copia guardada; si tiene menos de 2 min (por ejemplo, al tocar otro día) no vuelve a pedir a n8n.
   function vistaSemana(q) {
-    cargando();
     var n14 = diasVista(), ini = hoy(), fin = sumar(ini, n14 - 1), sel = q.d || null, corte = sumar(ini, 7);
-    API.plan(ini, fin).then(function (r) {
+    var ruta = location.hash, mostrado = null, sigue = function () { return location.hash === ruta; };
+    API.planGuardado(ini, fin).then(function (c) {
+      if (!sigue()) return 'fuera';
+      if (c) { mostrado = JSON.stringify(c.servicios || []); semanaPintar(c); if (c._edad <= 120000) return 'reciente'; } else cargando();
+    }).then(function (x) { if (x) return; return API.plan(ini, fin); }).then(function (r) {
+      if (!r || !sigue() || mostrado === JSON.stringify(r.servicios || [])) return;
+      var y = mostrado ? window.scrollY : 0; semanaPintar(r); if (y) window.scrollTo(0, y);
+    }).catch(function (e) { if (mostrado && !(e && e.sesion)) return; error(e); });
+    function semanaPintar(r) {
       var porDia = {};
       r.servicios.forEach(function (x) { (porDia[x.fechaISO] = porDia[x.fechaISO] || []).push(x); });
       function tira(desde) {
@@ -347,7 +386,7 @@
         ? '<button class="btn sec2" data-act="semanaDias" data-v="7" style="margin-top:18px">Volver a 7 días</button>'
         : '<button class="btn sec2" data-act="semanaDias" data-v="14" style="margin-top:18px">Ver 7 días más →</button>';
       pinta(top() + avisos() + '<main><div class="head"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="lbl">Próximos ' + n14 + ' días · ' + esc(S.usuario.equipo) + '</span><button data-act="semanaDias" data-v="' + (n14 === 14 ? '7' : '14') + '" style="background:none;border:0;padding:6px 0;color:var(--cenote-osc);font-size:13px;text-decoration:underline">' + (n14 === 14 ? 'Ver 7 días' : 'Ver 14 días') + '</button></div><h1 class="disp">' + (n14 === 14 ? 'Mis 2 semanas' : 'Mi semana') + '</h1></div>' + tiras + grupos + ampliar + '</main>' + tabs('sem'));
-    }).catch(error);
+    }
   }
   ACT.semanaDias = function (d) {
     try { if (d.v === '14') localStorage.setItem('pom.semana14', '1'); else localStorage.removeItem('pom.semana14'); } catch (x) {}
@@ -463,8 +502,8 @@
           : '<button class="ph empty" data-act="foto" data-c="' + esc(codigo) + '" data-e="' + esc(ck.id) + '">' + ICON.cam + 'Agregar foto</button>') + '</div>';
       var ia = '';
       if (e.foto) {
-        if (e.ia === 'revisando') ia = '<div class="ai"><div class="row" style="justify-content:flex-start"><div class="spin" style="width:20px;height:20px;border-width:2px"></div><p>La IA está revisando la foto…</p></div></div>';
-        else if (e.ia === 'diferido') ia = '<div class="ai warn"><span class="lbl" style="color:var(--tinta)">Sin señal</span><p>La IA revisará esta foto cuando haya conexión. Puedes seguir.</p></div>';
+        if (e.ia === 'revisando') ia = '<div class="ai"><div class="row" style="justify-content:flex-start"><div class="spin" style="width:20px;height:20px;border-width:2px"></div><p>La IA está revisando la foto… suele tardar entre 5 y 10 segundos.</p></div></div>';
+        else if (e.ia === 'diferido') ia = '<div class="ai warn"><span class="lbl" style="color:var(--tinta)">Foto en camino</span><p>La foto quedó guardada y se sube sola. La IA la revisa en cuanto llegue. Puedes seguir con el siguiente espacio.</p></div>';
         else if (e.ia && e.ia.photo_quality && e.ia.photo_quality.status === 'INSUFFICIENT') ia = '<div class="ai warn"><span class="lbl" style="color:var(--tinta)">Foto poco clara</span><p>' + esc(e.ia.photo_quality.reason || 'Vuelve a tomarla con más luz y de frente.') + '</p></div>';
         else if (e.ia && e.ia.findings) {
           var crit = iaCriticos(e), avis = e.ia.findings.filter(function (f) { return f.severity !== 'CRITICAL'; });
@@ -1246,12 +1285,12 @@
     }).catch(error);
   }
   ACT.aprAprobar = function (d) {
-    API.confirmarServicio(d.c).then(function () { toast('Aprobado: ya aparece en el plan del equipo.'); render(); }).catch(function () { toast('No se pudo aprobar. Intenta de nuevo.'); });
+    API.confirmarServicio(d.c).then(function () { AVISOS_HOY.t = 0; toast('Aprobado: ya aparece en el plan del equipo.'); render(); }).catch(function () { toast('No se pudo aprobar. Intenta de nuevo.'); });
   };
   ACT.aprDescartar = function (d) {
     dialogo({ titulo: 'Descartar Refresh', texto: 'No se programa. Si la propiedad sigue sin servicio, el sistema lo vuelve a proponer mañana.', campo: true, opcional: true, placeholder: 'Motivo (opcional), ej. el owner está en la propiedad', aceptar: 'Descartar' }).then(function (c) {
       if (c === null) return;
-      API.descartarServicio(d.c, c).then(function () { toast('Refresh descartado.'); render(); }).catch(function () { toast('No se pudo guardar. Intenta de nuevo.'); });
+      API.descartarServicio(d.c, c).then(function () { AVISOS_HOY.t = 0; toast('Refresh descartado.'); render(); }).catch(function () { toast('No se pudo guardar. Intenta de nuevo.'); });
     });
   };
 
@@ -1627,19 +1666,19 @@
     var h = new Date(); h.setFullYear(h.getFullYear() + 1); h.setDate(h.getDate() - 1);
     dialogo({ titulo: 'Aprobar acuerdo por un año', texto: nombreEquipo(d.e) + ': los montos quedan vigentes desde hoy hasta el ' + h.getDate() + ' ' + MESES[h.getMonth()] + ' ' + h.getFullYear() + ' y se usan en la liquidación de cada viernes.', aceptar: 'Aprobar' }).then(function (ok) {
       if (!ok) return;
-      API.tarifasResolver(d.e, 'aprobar').then(function () { toast('Acuerdo aprobado.'); render(); }).catch(function () { toast('No se pudo guardar. Intenta de nuevo.'); });
+      API.tarifasResolver(d.e, 'aprobar').then(function () { AVISOS_HOY.t = 0; toast('Acuerdo aprobado.'); render(); }).catch(function () { toast('No se pudo guardar. Intenta de nuevo.'); });
     });
   };
   ACT.tarRevision = function (d) {
     dialogo({ titulo: 'Pedir revisión a ' + nombreEquipo(d.e), texto: 'Se reabre la tabla con los montos actuales. El acuerdo vigente se sigue pagando hasta que apruebes el nuevo.', campo: true, placeholder: 'Ej. Revisemos Profunda por el cambio de insumos', aceptar: 'Pedir revisión' }).then(function (c) {
       if (!c) return;
-      API.tarifasResolver(d.e, 'revision', c).then(function () { toast('Revisión pedida al equipo.'); render(); }).catch(function () { toast('No se pudo guardar. Intenta de nuevo.'); });
+      API.tarifasResolver(d.e, 'revision', c).then(function () { AVISOS_HOY.t = 0; toast('Revisión pedida al equipo.'); render(); }).catch(function () { toast('No se pudo guardar. Intenta de nuevo.'); });
     });
   };
   ACT.tarCambios = function (d) {
     dialogo({ titulo: 'Pedir cambios a ' + nombreEquipo(d.e), texto: 'El equipo verá este comentario y podrá corregir y volver a enviar.', campo: true, placeholder: 'Ej. Profunda XL nos parece alta; revisen Refresh S', aceptar: 'Enviar' }).then(function (c) {
       if (!c) return;
-      API.tarifasResolver(d.e, 'cambios', c).then(function () { toast('Comentario enviado al equipo.'); render(); }).catch(function () { toast('No se pudo guardar. Intenta de nuevo.'); });
+      API.tarifasResolver(d.e, 'cambios', c).then(function () { AVISOS_HOY.t = 0; toast('Comentario enviado al equipo.'); render(); }).catch(function () { toast('No se pudo guardar. Intenta de nuevo.'); });
     });
   };
   // Aviso en Hoy: al equipo si falta enviar, a coordinación si hay propuestas por revisar.
@@ -1676,7 +1715,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v45';
+  var VERSION = 'v46';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {
@@ -1688,12 +1727,16 @@
     try { if (sessionStorage.getItem('pomRecarga') === versionNueva) return false; sessionStorage.setItem('pomRecarga', versionNueva); } catch (e) {}
     location.reload(); return true;
   }
+  // La app abre desde la copia del teléfono. Si hay versión nueva, se descarga en segundo plano
+  // y recién cuando está lista (controllerchange) recarga, en una pantalla segura.
+  var swListo = !('serviceWorker' in navigator) || !navigator.serviceWorker.controller;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('controllerchange', function () { swListo = true; aplicarSiSeguro(); });
   function revisarVersion() {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.v || j.v === VERSION) return;
       versionNueva = j.v;
       if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(function (reg) { if (reg) reg.update(); }).catch(function () {});
-      aplicarSiSeguro();
+      if (swListo) aplicarSiSeguro();
     }).catch(function () {});
   }
   // Datos frescos al volver a la app: como mucho una vez cada 3 minutos y solo en pantallas de consulta (cuida las ejecuciones de n8n).
@@ -1745,7 +1788,17 @@
   window.addEventListener('hashchange', function () { if (aplicarSiSeguro()) return; render(); });
   window.addEventListener('online', function () { render(); });
   window.addEventListener('offline', function () { render(); });
-  API.alCambiarCola = function () { API.pendientesEnCola().then(function (n) { var cambio = n !== S.pend; S.pend = n; if (cambio && !document.activeElement.matches('textarea,input')) render(); }); };
+  // Avance de la cola: se actualiza solo el banner, sin repintar la pantalla.
+  API.alAvanceCola = function () { var b = document.getElementById('bannerCola'); if (b) b.outerHTML = bannerCola(); };
+  API.alCambiarCola = function () {
+    API.pendientesEnCola().then(function (n) {
+      var antes = S.pend; S.pend = n;
+      if (antes && !n) toast('Listo: todo quedó enviado.');
+      var b = document.getElementById('bannerCola');
+      if (n && b) { b.outerHTML = bannerCola(); return; }
+      if (!!antes !== !!n && !document.activeElement.matches('textarea,input')) render();
+    });
+  };
 
   // ---------- arranque ----------
   Store.get('sesion').then(function (s) {

@@ -25,6 +25,8 @@
     var ac = new AbortController(); setTimeout(function () { ac.abort(); }, ms || 20000);
     opts.signal = ac.signal; return opts;
   }
+  var ultimaEscritura = 0; // cualquier envío (editar, cancelar, cerrar…) obliga a pedir el plan de nuevo
+  function clavePlan(desde, hasta) { return 'cplan:' + ((sesion && sesion.usuario && sesion.usuario.email) || '') + ':' + desde + ':' + hasta; }
   function getJSON(path, q) {
     return fetch(url(path, q), conTiempo({ headers: headers() })).then(function (r) {
       if (r.status === 401) { var e = new Error('sesion'); e.sesion = true; throw e; }
@@ -39,6 +41,7 @@
       fd.append(k, typeof v === 'object' && v !== null ? JSON.stringify(v) : (v == null ? '' : String(v)));
     });
     (archivos || []).forEach(function (a) { fd.append(a.campo, a.blob, a.nombre || (a.campo + '.jpg')); });
+    ultimaEscritura = Date.now();
     return fetch(url(path), conTiempo({ method: 'POST', headers: headers(), body: fd }, 45000)).then(function (r) {
       if (r.status === 401) { var e = new Error('sesion'); e.sesion = true; throw e; }
       if (!r.ok) {
@@ -53,6 +56,7 @@
   // Acciones que pueden esperar a tener señal: se guardan con sus fotos y se mandan después.
   var enviando = false;
   function encolar(path, campos, archivos) {
+    ultimaEscritura = Date.now();
     return Store.colaAgregar({ path: path, campos: campos, archivos: archivos || [] }).then(function () {
       procesarCola(true);
       return { ok: true, encolado: true };
@@ -61,14 +65,20 @@
   // Si n8n no responde, se espera cada vez más entre intentos (1, 2, 5, 15 y 30 min) para no gastar ejecuciones.
   // Un envío nuevo o volver a tener señal fuerza un intento enseguida.
   var fallos = 0, proximo = 0, ESPERAS = [1, 2, 5, 15, 30];
+  // Estado de la cola para mostrar el avance: "Subiendo 2 de 8 · fotos".
+  var ETIQUETAS = { 'validar-espacio': 'foto para revisar', 'foto-espacio': 'foto', 'cierre-servicio': 'cierre del servicio', 'cierre-externo': 'cierre del servicio', 'reporte': 'reporte', 'subir-ticket': 'ticket', 'inventario': 'inventario', 'servicio-evento': 'inicio del servicio', 'quien-trabajo': 'quién trabajó' };
+  var colaEstado = { total: 0, hecho: 0, que: '' };
   function procesarCola(forzar) {
     if (enviando || !navigator.onLine) return Promise.resolve();
     if (forzar !== true && Date.now() < proximo) return Promise.resolve();
     enviando = true;
     return Store.colaTodo().then(function (items) {
       var p = Promise.resolve();
-      items.forEach(function (it) {
+      colaEstado = { total: items.length, hecho: 0, que: items.length ? (ETIQUETAS[items[0].path] || 'datos') : '' };
+      items.forEach(function (it, i) {
         p = p.then(function () {
+          colaEstado.hecho = i; colaEstado.que = ETIQUETAS[it.path] || 'datos';
+          API.alAvanceCola && API.alAvanceCola(colaEstado);
           var envio = C.DEMO ? espera(400).then(function () { return demoPost(it.path, it.campos); }) : post(it.path, it.campos, it.archivos);
           return envio.then(function () { return Store.colaQuitar(it.id); });
         });
@@ -76,7 +86,7 @@
       return p;
     }).then(function () { fallos = 0; proximo = 0; }, function () {
       fallos++; proximo = Date.now() + ESPERAS[Math.min(fallos, ESPERAS.length) - 1] * 60000;
-    }).then(function () { enviando = false; API.alCambiarCola && API.alCambiarCola(); });
+    }).then(function () { enviando = false; colaEstado = { total: 0, hecho: 0, que: '' }; API.alCambiarCola && API.alCambiarCola(); });
   }
   window.addEventListener('online', function () { procesarCola(true); });
   setInterval(procesarCola, 60000);
@@ -260,8 +270,17 @@
       if (C.DEMO) return espera(250).then(function () {
         return demoEditados().then(function (todos) { return demoConTarifas(todos.filter(function (x) { return x.fechaISO >= desde && x.fechaISO <= hasta; })); }).then(function (l) { return { servicios: l }; });
       });
-      return getJSON('plan-equipo', { desde: desde, hasta: hasta });
+      return getJSON('plan-equipo', { desde: desde, hasta: hasta }).then(function (r) {
+        Store.set(clavePlan(desde, hasta), { t: Date.now(), r: r }).catch(function () {});
+        return r;
+      });
     },
+    // Última copia del plan guardada en el teléfono (hasta 12 h): se muestra al instante mientras llega la nueva.
+    planGuardado: function (desde, hasta) {
+      if (C.DEMO) return Promise.resolve(null);
+      return Store.get(clavePlan(desde, hasta)).then(function (x) { if (!x || Date.now() - x.t >= 12 * 3600000) return null; x.r._edad = x.t < ultimaEscritura ? 1e12 : Date.now() - x.t; return x.r; }).catch(function () { return null; });
+    },
+    colaEstado: function () { return colaEstado; },
     servicio: function (codigo) {
       if (C.DEMO) return espera(200).then(function () {
         return demoEditados().then(function (todos) {

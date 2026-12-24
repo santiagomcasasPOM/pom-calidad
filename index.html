@@ -12,12 +12,32 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@300;400;500;600&family=Italiana&family=Tenor+Sans&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Las letras no frenan la apertura: si tardan, la app se ve primero con la letra del teléfono. -->
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@300;400;500;600&family=Italiana&family=Tenor+Sans&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <script>try{var t=localStorage.getItem("pom-tema");if(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)t="noche";if(t==="noche")document.documentElement.setAttribute("data-tema","noche")}catch(e){}</script>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div id="app"><div class="center"><div class="spin"></div></div></div>
+<div id="app"><div class="center" style="flex-direction:column;gap:12px"><div class="spin"></div><span style="font-size:14px;opacity:.6">Abriendo…</span></div></div>
+<script>
+// Rescate: si la app no logra abrir en 15 s, o falla al arrancar, ofrece repararse sola.
+// Solo borra la copia de los archivos de la app; nunca lo guardado en el teléfono (fotos, checklist, envíos pendientes).
+window.__pomOK = false;
+function pomRescate() {
+  if (window.__pomOK) return;
+  var a = document.getElementById('app'); if (!a || a.getAttribute('data-r')) return; a.setAttribute('data-r', '1');
+  a.innerHTML = '<div class="center" style="flex-direction:column;gap:14px;padding:28px;text-align:center"><p style="font-size:16px;margin:0">La app está tardando en abrir.</p><p style="font-size:13px;opacity:.7;margin:0">Lo que guardaste en el teléfono no se pierde.</p><button class="btn" onclick="pomReparar()">Reparar y abrir de nuevo</button></div>';
+}
+function pomReparar() {
+  var p = [];
+  try { if (window.caches) p.push(caches.keys().then(function (k) { return Promise.all(k.map(function (x) { return caches.delete(x); })); })); } catch (e) {}
+  try { if (navigator.serviceWorker) p.push(navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.map(function (x) { return x.unregister(); })); })); } catch (e) {}
+  Promise.all(p).then(function () { location.reload(); }, function () { location.reload(); });
+}
+window.addEventListener('error', function () { setTimeout(pomRescate, 1500); });
+setTimeout(pomRescate, 15000);
+</script>
 <script src="config.js"></script>
 <script src="store.js"></script>
 <script src="checklists.js"></script>

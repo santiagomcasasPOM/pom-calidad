@@ -909,6 +909,38 @@
     'Limpi-Ar': { hallazgo: { validado: 20, resuelto: 40 }, diaFuerte: { min: 4, monto: 120, recordMin: 5, record: 200 }, rachas: [[3, 12, 300], [4, 16, 500], [5, 20, 800], [6, 24, 1200]], niveles: [[12, 250], [16, 500], [20, 800]], inventario: { S: 400, M: 600, L: 800, XL: 1000 }, danoCobrado: 200 },
     'Kaoba Team': { hallazgo: { validado: 20, resuelto: 40 }, diaFuerte: { min: 3, monto: 120, recordMin: 4, record: 200 }, rachas: [[3, 9, 300], [4, 12, 500], [5, 15, 800], [6, 18, 1200]], niveles: [[5, 120], [7, 240], [9, 400]], inventario: { S: 400, M: 600, L: 800, XL: 1000 }, danoCobrado: 200 }
   };
+  // Copia intacta de las reglas por defecto: si llegan reglas de n8n inválidas, se vuelve a éstas.
+  var REGLAS_BASE = JSON.parse(JSON.stringify(PREMIOS_REGLAS_EQ));
+  // Traduce las reglas que manda n8n (una fila por nivel, como en "Premios - Reglas") al formato de la app.
+  // Si no se pueden traducir, devuelve null y se usan las reglas por defecto.
+  function reglasDesdeServidor(x, eq) {
+    try {
+      if (!x) return null;
+      if (!Array.isArray(x) && x.diaFuerte && x.rachas && x.niveles) return x; // ya viene en el formato de la app
+      var filas = Array.isArray(x) ? x : (x[eq] || x.filas || x.reglas || []);
+      if (!Array.isArray(filas) || !filas.length) return null;
+      var R = JSON.parse(JSON.stringify(REGLAS_BASE[eq] || REGLAS_BASE['Limpi-Ar']));
+      var rachas = [], niveles = [];
+      var campo = function (f, k) { return f[k] != null ? f[k] : f[k.charAt(0).toUpperCase() + k.slice(1)] != null ? f[k.charAt(0).toUpperCase() + k.slice(1)] : f[k.replace('parametros', 'Parámetros')]; };
+      filas.forEach(function (f) {
+        if (Array.isArray(f)) f = { equipo: f[0], premio: f[1], nivel: f[2], parametros: f[3], monto: f[4] };
+        var equipo = String(campo(f, 'equipo') || '*'), premio = String(campo(f, 'premio') || '').toLowerCase(), monto = +campo(f, 'monto') || 0;
+        if (equipo !== '*' && equipo !== eq) return;
+        var p = {}; String(campo(f, 'parametros') || f['Parámetros'] || '').split(';').forEach(function (kv) { var a = kv.split('='); if (a[0]) p[a[0].trim()] = isNaN(+a[1]) ? String(a[1]).trim() : +a[1]; });
+        if (premio === 'dia_fuerte') { R.diaFuerte.min = p.min || R.diaFuerte.min; R.diaFuerte.monto = monto; }
+        else if (premio === 'dia_record') { R.diaFuerte.recordMin = p.min || R.diaFuerte.recordMin; R.diaFuerte.record = monto; }
+        else if (premio === 'racha' && p.dias && p.serv) rachas.push([p.dias, p.serv, monto]);
+        else if (premio === 'meta_semanal' && p.serv) niveles.push([p.serv, monto]);
+        else if (premio === 'hallazgo_aprobado') R.hallazgo.validado = monto;
+        else if (premio === 'hallazgo_resuelto') R.hallazgo.resuelto = monto;
+        else if (premio === 'inventario' && p.tam) R.inventario[p.tam] = monto;
+        else if (premio === 'dano_cobrado') R.danoCobrado = monto;
+      });
+      if (rachas.length) R.rachas = rachas.sort(function (a, b) { return a[1] - b[1]; });
+      if (niveles.length) R.niveles = niveles.sort(function (a, b) { return a[0] - b[0]; });
+      return R;
+    } catch (e) { return null; }
+  }
   // Próximo nivel de racha según servicios acumulados en la racha actual y el nivel ya logrado.
   function rachaSig(R, servRacha, nivelLogrado) {
     var n = R.rachas[nivelLogrado]; if (!n) return null;
@@ -1090,7 +1122,7 @@
       .then(function (x) {
         if (location.hash !== ruta) { if (x.real) GAN_CACHE[eq] = x; return; }
         try { pintaGanancias(x); GAN_CACHE[eq] = x; if (x.real) Store.set('gan:' + eq, x).catch(function () {}); }
-        catch (e) { var y = { t: Date.now(), real: false, motivo: 'datos de n8n con otro formato' }; GAN_CACHE[eq] = y; pintaGanancias(y); }
+        catch (e) { var y = { t: Date.now(), real: false, motivo: 'datos de n8n con otro formato (' + (e && e.message || e) + ')' }; GAN_CACHE[eq] = y; pintaGanancias(y); }
       }).catch(error);
   }
   function pintaGanancias(cache) {
@@ -1102,7 +1134,8 @@
     }
     if (!GANANCIAS_EJEMPLO[eq] && !real) eq = PREMIOS_EQUIPO = 'Limpi-Ar';
     var g = real ? cache.datos.g : GANANCIAS_EJEMPLO[eq], pd = real ? cache.datos.pd : PREMIOS_EJEMPLO[eq];
-    if (real && cache.datos.reglas) PREMIOS_REGLAS_EQ[eq] = cache.datos.reglas;
+    // Reglas: las de n8n traducidas; si no sirven, las de siempre (nunca se deja una regla rota).
+    PREMIOS_REGLAS_EQ[eq] = (real && reglasDesdeServidor(cache.datos.reglas, eq)) || JSON.parse(JSON.stringify(REGLAS_BASE[eq] || REGLAS_BASE['Limpi-Ar']));
     var R = reglasDe(eq, pd.semanaServ), sem = GAN_PERIODO === 'semana';
     var $ = function (n) { return '$' + Math.round(n).toLocaleString('es-MX'); };
     // ----- Totales del período
@@ -1737,7 +1770,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v47';
+  var VERSION = 'v48';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {

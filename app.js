@@ -1659,29 +1659,34 @@
 
   // ---------- Editar servicio (solo coordinación) ----------
   var EQUIPOS = ['Limpi-Ar', 'Kaoba Team', 'Sanit Solutions'];
-  function editable(sv) { return sv.estado === 'PROGRAMADO' || sv.estado === 'POR CONFIRMAR'; }
+  // Se editan los programados y por confirmar; un servicio EN CURSO solo puede cambiar de tipo, equipo o nota
+  // (por ejemplo, un Check-in que resultó ser una Limpieza profunda).
+  function editable(sv) { return sv.estado === 'PROGRAMADO' || sv.estado === 'POR CONFIRMAR' || sv.estado === 'EN CURSO'; }
   function aMin(h) { var m = /^(\d{1,2}):(\d{2})/.exec(h || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; }
   function vistaEditar(codigo) {
     if (!esCoord()) return ir('#/s/' + codigo);
     cargando();
     API.servicio(codigo).then(function (sv) {
-      if (!editable(sv)) { toast('Solo se editan servicios programados o por confirmar.'); return ir('#/s/' + codigo); }
-      S.edit = { codigo: codigo, orig: sv, equipo: sv.equipo, fechaISO: sv.fechaISO, inicio: sv.inicio, fin: sv.fin, nota: sv.nota || '' };
+      if (!editable(sv)) { toast('Solo se editan servicios programados, por confirmar o en curso.'); return ir('#/s/' + codigo); }
+      S.edit = { codigo: codigo, orig: sv, equipo: sv.equipo, tipo: sv.tipo, fechaISO: sv.fechaISO, inicio: sv.inicio, fin: sv.fin, nota: sv.nota || '', enCurso: sv.estado === 'EN CURSO' };
       pintaEditar();
     }).catch(error);
   }
   function edLee() {
     var E = S.edit; if (!E) return;
-    [['eFecha', 'fechaISO'], ['eIni', 'inicio'], ['eFin', 'fin'], ['eNota', 'nota']].forEach(function (x) { var el = document.getElementById(x[0]); if (el) E[x[1]] = el.value; });
+    [['eTipo', 'tipo'], ['eFecha', 'fechaISO'], ['eIni', 'inicio'], ['eFin', 'fin'], ['eNota', 'nota']].forEach(function (x) { var el = document.getElementById(x[0]); if (el) E[x[1]] = el.value; });
   }
   function pintaEditar() {
     var E = S.edit, sv = E.orig, codigo = E.codigo;
     pinta(top({ back: '#/s/' + codigo, sup: sv.codigo, titulo: 'Editar servicio' }) + avisos() +
         '<main style="padding-bottom:150px"><div class="head"><span class="lbl">' + esc(sv.tipo) + ' · Tamaño ' + esc(sv.tamano || '—') + '</span><h1 class="disp" style="font-size:30px;line-height:36px">' + esc(sv.propiedad) + '</h1></div>' +
         '<span class="muted">Hoy está ' + esc(fechaCorta(sv.fechaISO)) + ' · ' + esc(sv.inicio) + ' – ' + esc(sv.fin) + ' · ' + esc(nombreEquipo(sv.equipo)) + '. Al guardar, el equipo lo ve marcado como cambio en su plan' + (sv.fechaISO === hoy() ? ' y, como es para hoy, le llega aviso si no lo ve en 30 minutos' : '') + '.</span>' +
-        '<label class="f"><span class="lbl">Fecha</span><input class="fld" id="eFecha" type="date" min="' + hoy() + '" value="' + esc(E.fechaISO) + '"></label>' +
+        '<label class="f"><span class="lbl">Tipo de servicio</span><select class="fld" id="eTipo">' + TIPOS_SV.concat(TIPOS_SV.indexOf(E.tipo) < 0 && E.tipo ? [E.tipo] : []).map(function (t) { return '<option' + (t === E.tipo ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></label>' +
+        (E.enCurso ? '<span class="muted" style="font-size:13px">El servicio ya está en curso: se puede cambiar el tipo, el equipo o la nota. Lo que el equipo ya hizo (fotos y puntos marcados) se mantiene.</span>' +
+          '<input type="hidden" id="eFecha" value="' + esc(E.fechaISO) + '"><input type="hidden" id="eIni" value="' + esc(E.inicio) + '"><input type="hidden" id="eFin" value="' + esc(E.fin) + '">'
+        : '<label class="f"><span class="lbl">Fecha</span><input class="fld" id="eFecha" type="date" min="' + hoy() + '" value="' + esc(E.fechaISO) + '"></label>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label class="f"><span class="lbl">Inicio</span><input class="fld" id="eIni" type="time" step="900" value="' + esc(E.inicio) + '"></label>' +
-        '<label class="f"><span class="lbl">Fin</span><input class="fld" id="eFin" type="time" step="900" value="' + esc(E.fin) + '"></label></div>' +
+        '<label class="f"><span class="lbl">Fin</span><input class="fld" id="eFin" type="time" step="900" value="' + esc(E.fin) + '"></label></div>') +
         '<label class="f"><span class="lbl">Equipo</span><select class="fld" id="eEq" data-in="eEq">' + opcionesEquipo(E.equipo) + '</select></label>' +
         (E.equipo === OTRO ? bloqueProveedor(provEstado('e'), 'e') : '') +
         '<label class="f"><span class="lbl">Nota para ' + (E.equipo === OTRO || esExterno(E.equipo) ? 'el proveedor' : 'el equipo') + ' (opcional)</span><textarea class="fld" id="eNota" placeholder="Ej. entrar por la puerta de servicio">' + esc(E.nota) + '</textarea></label>' +
@@ -1693,9 +1698,9 @@
   ACT.editGuardar = function () {
     var E = S.edit; if (!E) return;
     var o = E.orig, f = document.getElementById('eFecha').value, i = document.getElementById('eIni').value, fi = document.getElementById('eFin').value,
-      eq = E.equipo, nota = document.getElementById('eNota').value.trim(), err = document.getElementById('eErr');
+      eq = E.equipo, nota = document.getElementById('eNota').value.trim(), err = document.getElementById('eErr'), tipo = document.getElementById('eTipo').value;
     err.textContent = '';
-    if (!f || f < hoy()) { err.textContent = 'Elige una fecha de hoy en adelante.'; return; }
+    if (!E.enCurso && (!f || f < hoy())) { err.textContent = 'Elige una fecha de hoy en adelante.'; return; }
     if (aMin(i) == null || aMin(fi) == null || aMin(fi) <= aMin(i)) { err.textContent = 'La hora de fin tiene que ser después de la de inicio.'; return; }
     if (aMin(fi) > 21 * 60 && !E.tardeOk) { E.tardeOk = true; err.textContent = 'El fin queda a las ' + fi + ' (de noche). Si es correcto, toca Guardar otra vez; si querías de mañana, corrígelo.'; return; }
     var c = {};
@@ -1708,9 +1713,10 @@
     if (i !== o.inicio) c.inicio = i;
     if (fi !== o.fin) c.fin = fi;
     if (eq !== o.equipo) c.equipo = eq;
+    if (tipo !== o.tipo) c.tipo = tipo;
     if (nota !== (o.nota || '')) c.nota = nota;
     if (!Object.keys(c).length) { err.textContent = 'No cambiaste nada.'; return; }
-    c.cambio = c.fechaISO ? 'Cambió fecha' : (c.inicio || c.fin) ? 'Cambió horario' : c.equipo ? 'Cambió equipo' : 'Cambió nota';
+    c.cambio = c.tipo ? 'Cambió tipo' : c.fechaISO ? 'Cambió fecha' : (c.inicio || c.fin) ? 'Cambió horario' : c.equipo ? 'Cambió equipo' : 'Cambió nota';
     var listo = ocupado('btnGuardarEd', 'Guardando…');
     API.editarServicio(E.codigo, c).then(function () { delete S.cache[E.codigo]; toast('Cambio guardado. El equipo lo ve en su plan.'); ir('#/s/' + E.codigo); })
       .catch(function (e) { listo(); if (e && e.sesion) return salir(); err.textContent = motivoError(e); });
@@ -1860,7 +1866,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v52';
+  var VERSION = 'v53';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {

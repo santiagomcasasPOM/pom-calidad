@@ -340,7 +340,7 @@
       if (C.DEMO) return Store.get('demoEdits').then(function (ed) {
         ed = ed || {}; var e = ed[codigo] = ed[codigo] || {};
         if (cambios.accion === 'cancelar') { e.estado = 'CANCELADO'; e.cambio = 'Cancelado'; }
-        else { ['fechaISO', 'inicio', 'fin', 'equipo', 'nota'].forEach(function (k) { if (cambios[k] != null) e[k] = cambios[k]; }); e.cambio = cambios.cambio || 'Editado'; }
+        else { ['fechaISO', 'inicio', 'fin', 'equipo', 'nota', 'tipo'].forEach(function (k) { if (cambios[k] != null) e[k] = cambios[k]; }); e.cambio = cambios.cambio || 'Editado'; }
         return Store.set('demoEdits', ed);
       }).then(function () { return { ok: true }; });
       return post('editar-servicio', Object.assign({ codigo: codigo }, cambios));

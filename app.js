@@ -474,7 +474,9 @@
       var ampliar = n14 === 14
         ? '<button class="btn sec2" data-act="semanaDias" data-v="7" style="margin-top:18px">Volver a 7 días</button>'
         : '<button class="btn sec2" data-act="semanaDias" data-v="14" style="margin-top:18px">Ver 7 días más →</button>';
-      pinta(top() + avisos() + '<main>' + cabezaSemana('prox') + '<div class="head"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="lbl">Próximos ' + n14 + ' días · ' + esc(S.usuario.equipo) + '</span><button data-act="semanaDias" data-v="' + (n14 === 14 ? '7' : '14') + '" style="background:none;border:0;padding:6px 0;color:var(--cenote-osc);font-size:13px;text-decoration:underline">' + (n14 === 14 ? 'Ver 7 días' : 'Ver 14 días') + '</button></div><h1 class="disp">' + (n14 === 14 ? 'Mis 2 semanas' : 'Mi semana') + '</h1></div>' + tiras + grupos + ampliar + '</main>' + tabs('sem'));
+      pinta(top() + avisos() + '<main>' + cabezaSemana('prox') +
+        (esCoord() ? '<button class="btn" data-act="nuevoServicio"' + (sel ? ' data-d="' + esc(sel) + '"' : '') + ' style="margin:4px 0 8px">+ Nuevo servicio' + (sel ? ' para el ' + esc(fechaCorta(sel)) : '') + '</button>' : '') +
+        '<div class="head"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="lbl">Próximos ' + n14 + ' días · ' + esc(S.usuario.equipo) + '</span><button data-act="semanaDias" data-v="' + (n14 === 14 ? '7' : '14') + '" style="background:none;border:0;padding:6px 0;color:var(--cenote-osc);font-size:13px;text-decoration:underline">' + (n14 === 14 ? 'Ver 7 días' : 'Ver 14 días') + '</button></div><h1 class="disp">' + (n14 === 14 ? 'Mis 2 semanas' : 'Mi semana') + '</h1></div>' + tiras + grupos + ampliar + '</main>' + tabs('sem'));
     }
   }
   ACT.semanaDias = function (d) {
@@ -1441,11 +1443,12 @@
   }
   function sumarHoras(h, horas) { var m = aMin(h); if (m == null || !horas) return ''; m = Math.min(m + Math.round(horas * 60), 23 * 60 + 45); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
   function durNueva() { var d = (API.duraciones() || {})[N.tipo], i = TAM_IDX[N.tamano]; return d && i != null ? d[i] : null; }
-  function vistaNuevo() {
+  function vistaNuevo(q) {
     if (!esCoord()) return ir('#/hoy');
     cargando();
+    var fecha = q && /^\d{4}-\d{2}-\d{2}$/.test(q.d || '') && q.d >= hoy() ? q.d : sumar(hoy(), 1);
     API.propiedades().then(function (props) {
-      N = N || { tipo: 'Refresh', fechaISO: sumar(hoy(), 1), inicio: '09:00', cobro: 'POM (sin cobro)', busca: '' };
+      N = N || { tipo: 'Refresh', fechaISO: fecha, inicio: '09:00', cobro: 'POM (sin cobro)', busca: '' };
       N.props = props; pintaNuevo();
     }).catch(error);
   }
@@ -1484,7 +1487,7 @@
     if (!N.propiedad) { var b = document.getElementById('nBusca'); if (b && N.enfocar) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }
   }
   // Cada vez que se toca "+ Nuevo servicio" el formulario empieza vacío.
-  ACT.nuevoServicio = function () { N = null; ir('#/nuevo'); };
+  ACT.nuevoServicio = function (d) { N = null; ir('#/nuevo' + (d && d.d ? '?d=' + d.d : '')); };
   IN.nBusca = function (d, el) {
     N.busca = el.value; N.enfocar = true;
     var l = filtraProps(N.props || [], el.value);
@@ -1838,7 +1841,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v50';
+  var VERSION = 'v51';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {
@@ -1881,7 +1884,7 @@
     var r = Promise.resolve();
     if (p[1] === 's' && p[2]) vistaServicio(p[2]);
     else if (p[1] === 'editar' && p[2]) vistaEditar(p[2]);
-    else if (p[1] === 'nuevo') vistaNuevo();
+    else if (p[1] === 'nuevo') vistaNuevo(q);
     else if (p[1] === 'c' && p[2]) vistaChecklist(p[2], +p[3] || 0);
     else if (p[1] === 'fin' && p[2]) vistaCierre(p[2]);
     else if (p[1] === 'semana') { if (q.v === 'pasados') vistaPasados(q); else vistaSemana(q); }

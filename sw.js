@@ -1,7 +1,7 @@
 // Guarda la app en el teléfono para que abra al instante y sin señal. Los datos (n8n) se piden siempre a la red.
 // Los archivos de la app se sirven desde la copia guardada. Una versión nueva llega con un sw.js nuevo:
 // se instala en segundo plano y la app recarga en una pantalla segura (ver revisarVersion en app.js).
-var V = 'pom-calidad-v50';
+var V = 'pom-calidad-v51';
 var ARCHIVOS = ['./', './index.html', './styles.css', './config.js', './store.js', './checklists.js', './api.js', './app.js', './manifest.webmanifest', './icons/logo-claro.png', './icons/icon-192.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(V).then(function (c) { return c.addAll(ARCHIVOS.map(function (u) { return new Request(u, { cache: 'reload' }); })); }));

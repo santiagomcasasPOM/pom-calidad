@@ -124,7 +124,14 @@
   }
   function guardar(codigo, b) { return Store.set('borrador:' + codigo, b); }
   // El checklist viene armado del servidor (pestaña "Checklist Plantillas"); si no, se arma con la plantilla base.
-  function cksDe(sv) { return sv.checklist && sv.checklist.length ? sv.checklist : Checklists.armar(sv.espacios || [], sv.tipo); }
+  // Refresh y Check-in usan siempre la revisión corta de la app (mismos espacios, pocos puntos).
+  function cksDe(sv) {
+    if (Checklists.esCorto(sv.tipo)) {
+      var esp = sv.espacios && sv.espacios.length ? sv.espacios : (sv.checklist || []).map(function (c) { return { id: c.id, nombre: c.nombre }; });
+      if (esp.length) return Checklists.armar(esp, sv.tipo);
+    }
+    return sv.checklist && sv.checklist.length ? sv.checklist : Checklists.armar(sv.espacios || [], sv.tipo);
+  }
   function espacioListo(e, ck) {
     if (!e || !e.foto) return false;
     if (iaBloquea(e)) return false;
@@ -157,7 +164,7 @@
         '<div class="grow"><span class="t1 sup">' + esc(opts.sup || '') + '</span><span style="font-size:15px">' + esc(opts.titulo || '') + '</span></div>' + (opts.der || '') + '</header>';
     }
     var u = S.usuario || {};
-    return '<header class="top"><img src="' + LOGO + '" alt="POM Living"><div class="grow"><span class="t1">POM Living</span><span class="t2">Calidad &amp; Operaciones</span></div>' +
+    return '<header class="top"><a href="#/hoy" aria-label="Ir al inicio" style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none"><img src="' + LOGO + '" alt="POM Living"><div class="grow"><span class="t1">POM Living</span><span class="t2">Calidad &amp; Operaciones</span></div></a>' +
       '<button class="tbtn" data-act="tema" type="button">' + etqTema() + '</button>' +
       '<button class="avatar" data-act="cuenta" aria-label="' + esc(u.nombre || 'Cuenta') + '">' + esc(u.iniciales || '·') + '</button></header>';
   }
@@ -211,7 +218,16 @@
     var m = { 'PROGRAMADO': ['Programado', ''], 'EN CURSO': ['En curso', 'curso'], 'REALIZADO': ['Terminado', 'hecho'], 'REVISAR': ['En revisión', 'revisar'], 'CANCELADO': ['Cancelado', ''] }[sv.estado] || [sv.estado, ''];
     return '<span class="pill ' + m[1] + '">' + esc(m[0]) + '</span>';
   }
-  function pinta(html) { window.__pomOK = true; limpiarURLs(); $app.innerHTML = html; window.scrollTo(0, 0); if (html.indexOf('<nav class="tabs"') >= 0) insertarCurso(); }
+  // Cada pantalla recuerda dónde quedó: al volver, aparece en el mismo lugar; al repintarse, no salta arriba.
+  var POS = {}, ultimaPintada = '';
+  window.addEventListener('scroll', function () { POS[location.hash || '#/hoy'] = window.scrollY; }, { passive: true });
+  function pinta(html) {
+    window.__pomOK = true; limpiarURLs();
+    var h = location.hash || '#/hoy', y = h === ultimaPintada ? window.scrollY : (POS[h] || 0);
+    $app.innerHTML = html; window.scrollTo(0, y); ultimaPintada = h;
+    if (html.indexOf('<nav class="tabs"') >= 0) insertarCurso();
+    if (S.buscar && /^#\/semana/.test(h)) filtrarBusqueda();
+  }
   function cargando() { window.__pomOK = true; $app.innerHTML = top() + '<div class="cargando" role="status" aria-live="polite"><div class="spin"></div><span class="muted">Cargando…</span></div>'; }
   function error(e) {
     if (e && e.sesion) { salir(); return; }
@@ -365,6 +381,59 @@
   // ---------- Semana ----------
   // Mi semana: 7 días por defecto; con "Ver 7 días más" se amplía a 14. La elección queda recordada en el teléfono.
   function diasVista() { try { return localStorage.getItem('pom.semana14') === '1' ? 14 : 7; } catch (x) { return 7; } }
+  // Pestañas de Semana (Próximos | Pasados) y buscador de propiedad. El buscador filtra lo que ya está en pantalla, sin pedir nada a n8n.
+  function cabezaSemana(cual) {
+    return '<div class="seg" role="group" aria-label="Qué servicios ver" style="margin-bottom:12px"><button data-act="semVista" data-v="prox" class="' + (cual === 'prox' ? 'on' : '') + '" aria-pressed="' + (cual === 'prox') + '">Próximos</button><button data-act="semVista" data-v="pasados" class="' + (cual === 'pasados' ? 'on' : '') + '" aria-pressed="' + (cual === 'pasados') + '">Pasados · 30 días</button></div>' +
+      '<input class="fld" type="search" data-in="buscar" placeholder="Buscar propiedad…" value="' + esc(S.buscar || '') + '" style="margin-bottom:6px" autocomplete="off">';
+  }
+  ACT.semVista = function (d) { ir(d.v === 'pasados' ? '#/semana?v=pasados' : '#/semana'); };
+  var sinTildes = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+  function filtrarBusqueda() {
+    var q = sinTildes(S.buscar).trim(), main = document.querySelector('main'); if (!main) return;
+    main.querySelectorAll('a.card[href^="#/s/"]').forEach(function (a) { a.style.display = !q || sinTildes(a.textContent).indexOf(q) >= 0 ? '' : 'none'; });
+    main.querySelectorAll('section.sec').forEach(function (s) { var cs = s.querySelectorAll('a.card[href^="#/s/"]'); if (!cs.length) return; var vis = [].some.call(cs, function (a) { return a.style.display !== 'none'; }); s.style.display = vis ? '' : 'none'; });
+    var nada = document.getElementById('sinResultados');
+    var hay = [].some.call(main.querySelectorAll('a.card[href^="#/s/"]'), function (a) { return a.style.display !== 'none'; });
+    if (q && !hay && !nada) main.insertAdjacentHTML('beforeend', '<div class="card" id="sinResultados"><span class="muted">No hay servicios de esa propiedad en estos días.</span></div>');
+    if ((!q || hay) && nada) nada.remove();
+  }
+  IN.buscar = function (d, el) { S.buscar = el.value; filtrarBusqueda(); };
+
+  // Pasados: los últimos 30 días, del más reciente al más viejo, con filtro Todos / Hechos / Sin cerrar.
+  function vistaPasados(q) {
+    var fin = sumar(hoy(), -1), ini = sumar(hoy(), -30), f = q.f || 'todos', ruta = location.hash, mostrado = null;
+    var sigue = function () { return location.hash === ruta; };
+    var pintar = function (r) {
+      var lista = (r.servicios || []).filter(function (x) {
+        if (x.estado === 'CANCELADO' && f !== 'todos') return false;
+        if (f === 'hechos') return x.estado === 'REALIZADO';
+        if (f === 'abiertos') return x.estado === 'EN CURSO' || x.estado === 'PROGRAMADO' || x.estado === 'REVISAR';
+        return x.estado !== 'CANCELADO';
+      });
+      var porDia = {}; lista.forEach(function (x) { (porDia[x.fechaISO] = porDia[x.fechaISO] || []).push(x); });
+      var abiertos = (r.servicios || []).filter(function (x) { return x.estado === 'EN CURSO' || x.estado === 'PROGRAMADO'; }).length;
+      var chip = function (v, t) { return '<button data-act="pasFiltro" data-v="' + v + '" class="' + (f === v ? 'on' : '') + '" aria-pressed="' + (f === v) + '">' + t + '</button>'; };
+      var estadoTag = function (e) { return e === 'REALIZADO' ? '<span class="tag nuevo">Hecho</span>' : e === 'EN CURSO' ? '<span class="tag cambio">Empezado, sin cerrar</span>' : e === 'PROGRAMADO' ? '<span class="tag cancel">No se hizo en la app</span>' : '<span class="tag">' + esc(e) + '</span>'; };
+      var grupos = Object.keys(porDia).sort().reverse().map(function (fd) {
+        return '<section class="sec"><span class="lbl">' + esc(fechaLarga(fd)) + '</span>' + porDia[fd].sort(function (a, b) { return a.inicio < b.inicio ? -1 : 1; }).map(function (sv) {
+          return '<a class="card" href="#/s/' + esc(sv.codigo) + '" style="display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px"><span class="muted">' + esc(sv.inicio) + '</span><div style="display:flex;flex-direction:column;gap:4px;min-width:0"><span style="font-size:15px;font-weight:500">' + esc(sv.propiedad) + '</span><div class="wrap"><span class="tag tipo">' + esc(sv.tipo) + '</span>' + (esCoord() && sv.equipo ? '<span class="tag">' + esc(sv.equipo === 'Kaoba Team' ? 'K Team' : sv.equipo) + '</span>' : '') + estadoTag(sv.estado) + '</div></div></a>';
+        }).join('') + '</section>';
+      }).join('') || '<div class="card"><span class="muted">No hay servicios con este filtro en los últimos 30 días.</span></div>';
+      pinta(top() + avisos() + '<main>' + cabezaSemana('pasados') +
+        '<div class="opt" style="margin:8px 0 4px">' + chip('todos', 'Todos') + chip('hechos', 'Hechos') + chip('abiertos', 'Sin cerrar' + (abiertos ? ' (' + abiertos + ')' : '')) + '</div>' +
+        (abiertos && f !== 'abiertos' ? '<span class="muted" style="font-size:13px">Hay ' + abiertos + ' servicio' + (abiertos > 1 ? 's' : '') + ' sin cerrar: no entran en la liquidación hasta que se cierren.</span>' : '') +
+        grupos + '</main>' + tabs('sem'));
+    };
+    API.planGuardado(ini, fin).then(function (c) {
+      if (!sigue()) return 'fuera';
+      if (c) { mostrado = JSON.stringify(c.servicios || []); pintar(c); if (c._edad <= 300000) return 'reciente'; } else cargando();
+    }).then(function (x) { if (x) return; return API.plan(ini, fin); }).then(function (r) {
+      if (!r || !sigue() || mostrado === JSON.stringify(r.servicios || [])) return;
+      pintar(r);
+    }).catch(function (e) { if (mostrado && !(e && e.sesion)) return; error(e); });
+  }
+  ACT.pasFiltro = function (d) { ir('#/semana?v=pasados&f=' + d.v); };
+
   // Semana abre al instante con la copia guardada; si tiene menos de 2 min (por ejemplo, al tocar otro día) no vuelve a pedir a n8n.
   function vistaSemana(q) {
     var n14 = diasVista(), ini = hoy(), fin = sumar(ini, n14 - 1), sel = q.d || null, corte = sumar(ini, 7);
@@ -405,7 +474,7 @@
       var ampliar = n14 === 14
         ? '<button class="btn sec2" data-act="semanaDias" data-v="7" style="margin-top:18px">Volver a 7 días</button>'
         : '<button class="btn sec2" data-act="semanaDias" data-v="14" style="margin-top:18px">Ver 7 días más →</button>';
-      pinta(top() + avisos() + '<main><div class="head"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="lbl">Próximos ' + n14 + ' días · ' + esc(S.usuario.equipo) + '</span><button data-act="semanaDias" data-v="' + (n14 === 14 ? '7' : '14') + '" style="background:none;border:0;padding:6px 0;color:var(--cenote-osc);font-size:13px;text-decoration:underline">' + (n14 === 14 ? 'Ver 7 días' : 'Ver 14 días') + '</button></div><h1 class="disp">' + (n14 === 14 ? 'Mis 2 semanas' : 'Mi semana') + '</h1></div>' + tiras + grupos + ampliar + '</main>' + tabs('sem'));
+      pinta(top() + avisos() + '<main>' + cabezaSemana('prox') + '<div class="head"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span class="lbl">Próximos ' + n14 + ' días · ' + esc(S.usuario.equipo) + '</span><button data-act="semanaDias" data-v="' + (n14 === 14 ? '7' : '14') + '" style="background:none;border:0;padding:6px 0;color:var(--cenote-osc);font-size:13px;text-decoration:underline">' + (n14 === 14 ? 'Ver 7 días' : 'Ver 14 días') + '</button></div><h1 class="disp">' + (n14 === 14 ? 'Mis 2 semanas' : 'Mi semana') + '</h1></div>' + tiras + grupos + ampliar + '</main>' + tabs('sem'));
     }
   }
   ACT.semanaDias = function (d) {
@@ -983,7 +1052,6 @@
       { id: 'dia', icon: 'rayo', nombre: 'Día fuerte', regla: R.diaFuerte.min + '+ servicios en un día: ' + $(R.diaFuerte.monto) + ' · ' + R.diaFuerte.recordMin + '+: ' + $(R.diaFuerte.record), monto: R.diaFuerte.monto, n: per.dias, valor: per.diasValor },
       { id: 'racha', icon: 'llama', nombre: 'Racha de fuego', regla: R.rachas.map(function (x) { return x[1] + ' en ' + x[0] + ' días'; }).join(' · ') + ' seguidos', monto: R.rachas[0][2], n: per.racha, valor: per.rachaValor },
       { id: 'semana', icon: 'cal', nombre: 'Meta semanal', regla: 'Niveles de ' + R.textoNiveles + ' servicios (vie a jue)', monto: R.niveles[0][1], n: per.semanas, valor: per.semanaValor },
-      { id: 'inv', icon: 'caja', nombre: 'Inventario', regla: 'Por tamaño: S ' + $(R.inventario.S) + ' · M ' + $(R.inventario.M) + ' · L ' + $(R.inventario.L) + ' · XL ' + $(R.inventario.XL), monto: R.inventario.S, n: per.inventarios, valor: per.inventarioValor },
       { id: 'dano', icon: 'escudo', nombre: 'Guardiana', regla: 'Daño de huésped detectado y cobrado', monto: R.danoCobrado, n: per.danos }
     ];
     var total = premios.reduce(function (t, x) { return t + (x.valor != null ? x.valor : x.n * x.monto); }, 0);
@@ -1075,7 +1143,6 @@
       { icon: 'rayo', nombre: 'Día fuerte', monto: R.diaFuerte.monto, n: per.dias, valor: per.diasValor },
       { icon: 'llama', nombre: 'Racha de fuego', monto: R.rachas[0][2], n: per.racha, valor: per.rachaValor },
       { icon: 'cal', nombre: 'Meta semanal', monto: R.niveles[0][1], n: per.semanas, valor: per.semanaValor },
-      { icon: 'caja', nombre: 'Inventario', monto: R.inventario.S, n: per.inventarios, valor: per.inventarioValor },
       { icon: 'escudo', nombre: 'Guardiana', monto: R.danoCobrado, n: per.danos }
     ];
   }
@@ -1296,7 +1363,7 @@
         '<div class="card" style="gap:8px"><div class="row"><span style="font-size:14px">Secciones con foto</span><b style="font-weight:500">' + conFoto + ' de ' + INV_SECCIONES.length + '</b></div>' +
         '<div style="height:8px;background:var(--caliza);border-radius:4px;overflow:hidden"><div style="height:100%;width:' + Math.round(conFoto / INV_SECCIONES.length * 100) + '%;background:var(--cenote)"></div></div>' +
         '<span class="muted" style="font-size:13px">Cuenta lo que hay y saca al menos una foto de cada sección. Lo que falte o esté dañado, anótalo abajo.</span>' +
-        (premio && verPagos() && !esCoord() ? '<span style="font-size:13px;color:var(--cenote-osc)">Premio al equipo: +' + $(premio) + ' cuando se cobre al propietario.</span>' : '') + '</div>' +
+        '</div>' +
         secs +
         '<label class="f"><span class="lbl">Faltantes, daños o comentarios</span><textarea class="fld" data-in="invNotas" data-c="' + esc(codigo) + '" placeholder="Ej.: faltan 2 copas; control de la TV de la recámara sin pilas">' + esc(b.notas || '') + '</textarea></label>' +
         '</main><div class="foot"><button class="btn" id="btnInv" data-act="invEnviar" data-c="' + esc(codigo) + '"' + (listo ? '' : ' disabled') + '>' + (listo ? 'Enviar inventario' : 'Falta foto en ' + (INV_SECCIONES.length - conFoto) + (INV_SECCIONES.length - conFoto > 1 ? ' secciones' : ' sección')) + '</button></div>');
@@ -1771,7 +1838,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v49';
+  var VERSION = 'v50';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {
@@ -1817,7 +1884,7 @@
     else if (p[1] === 'nuevo') vistaNuevo();
     else if (p[1] === 'c' && p[2]) vistaChecklist(p[2], +p[3] || 0);
     else if (p[1] === 'fin' && p[2]) vistaCierre(p[2]);
-    else if (p[1] === 'semana') vistaSemana(q);
+    else if (p[1] === 'semana') { if (q.v === 'pasados') vistaPasados(q); else vistaSemana(q); }
     else if (p[1] === 'reportar') vistaReportar(q);
     else if (p[1] === 'pago' && verPagos()) vistaPago();
     else if (p[1] === 'indicadores') vistaIndicadores(q);
@@ -1843,6 +1910,19 @@
     else if (t.tagName === 'TEXTAREA') { var y = window.scrollY; setTimeout(function () { render().then(function () { window.scrollTo(0, y); }); }, 150); }
   });
   window.addEventListener('hashchange', function () { if (aplicarSiSeguro()) return; render(); });
+  // Deslizar hacia abajo desde arriba de todo: trae lo último (solo en pantallas de consulta, no en formularios).
+  (function () {
+    var y0 = null, dy = 0, ind = null, RUTAS = /^#\/(hoy|semana|indicadores|pago|ganancias|s\/|premios|aprobar|cuenta)|^#?$/;
+    function marca(t) { if (!ind) { ind = document.createElement('div'); ind.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:50;text-align:center;font-size:13px;padding:8px;background:var(--laton);color:#fff;transition:opacity .2s'; document.body.appendChild(ind); } ind.textContent = t; ind.style.opacity = '1'; }
+    function quita() { if (ind) { ind.style.opacity = '0'; } }
+    window.addEventListener('touchstart', function (e) { y0 = window.scrollY <= 0 && RUTAS.test(location.hash || '#/hoy') && !document.querySelector('dialog[open]') ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+    window.addEventListener('touchmove', function (e) { if (y0 === null) return; dy = e.touches[0].clientY - y0; if (dy > 25) marca(dy > 90 ? 'Suelta para actualizar' : '↓ Desliza para actualizar'); else quita(); }, { passive: true });
+    window.addEventListener('touchend', function () {
+      if (y0 !== null && dy > 90) { marca('Actualizando…'); API.limpiarCache && API.limpiarCache(); GAN_CACHE = {}; AVISOS_HOY.t = 0; Promise.resolve(render()).then(function () { setTimeout(function () { marca('Actualizado ' + new Date().toTimeString().slice(0, 5)); setTimeout(quita, 1200); }, 600); }); }
+      else quita();
+      y0 = null; dy = 0;
+    }, { passive: true });
+  })();
   window.addEventListener('online', function () { render(); });
   window.addEventListener('offline', function () { render(); });
   // Avance de la cola: se actualiza solo el banner, sin repintar la pantalla.

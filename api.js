@@ -30,14 +30,20 @@
   function anotar(path, t0, estado) { REG.unshift({ path: path, ms: Date.now() - t0, estado: estado, hora: new Date().toTimeString().slice(0, 8) }); if (REG.length > 25) REG.length = 25; }
   var ultimaEscritura = 0; // cualquier envío (editar, cancelar, cerrar…) obliga a pedir el plan de nuevo
   function clavePlan(desde, hasta) { return 'cplan:' + ((sesion && sesion.usuario && sesion.usuario.email) || '') + ':' + desde + ':' + hasta; }
+  // Memoria de lecturas (90 s): al ir y volver entre pantallas no se vuelve a pedir lo mismo a n8n.
+  // Cualquier envío (editar, cancelar, cerrar, fotos…) la borra, y "deslizar para actualizar" también.
+  var MEM = {}, MEM_MS = 90000;
   function getJSON(path, q, ms) {
+    var clave = url(path, q), m = MEM[clave];
+    if (!/^auth/.test(path) && m && m.t > ultimaEscritura && Date.now() - m.t < MEM_MS) return Promise.resolve(JSON.parse(m.j));
     var t0 = Date.now();
-    return fetch(url(path, q), conTiempo({ headers: headers() }, ms)).then(function (r) {
+    var p = fetch(clave, conTiempo({ headers: headers() }, ms)).then(function (r) {
       anotar(path, t0, r.status);
       if (r.status === 401) { var e = new Error('sesion'); e.sesion = true; throw e; }
       if (!r.ok) { var e2 = new Error('HTTP ' + r.status); e2.status = r.status; throw e2; }
       return r.json();
     }, function (e) { anotar(path, t0, e && e.name === 'AbortError' ? 'tardó demasiado' : 'sin conexión'); throw e; });
+    return p.then(function (j) { if (!/^auth/.test(path)) MEM[clave] = { t: Date.now(), j: JSON.stringify(j) }; return j; });
   }
   function post(path, campos, archivos) {
     var fd = new FormData();
@@ -289,6 +295,7 @@
     },
     colaEstado: function () { return colaEstado; },
     registro: function () { return REG.slice(); },
+    limpiarCache: function () { MEM = {}; ultimaEscritura = Date.now(); },
     servicio: function (codigo) {
       if (C.DEMO) return espera(200).then(function () {
         return demoEditados().then(function (todos) {

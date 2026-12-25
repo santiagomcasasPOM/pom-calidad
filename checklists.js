@@ -99,6 +99,22 @@
     'Ningún producto químico queda al alcance de niños.'
   ];
 
+  // Revisión corta para Refresh y Check-in (decisión de coordinación, 25-dic): pocos puntos por espacio.
+  // La lista completa queda para Check-out, Check-out + Check-in y Profunda.
+  var CORTO = {
+    ENT: [['Caja de llaves y juego de llaves completos', ''], ['Puerta y entrada limpias', '']],
+    LIV: [['Sala limpia y ordenada', 'Sofá, cojines, mesa y piso'], ['TV, WiFi y A/C funcionando', '']],
+    KIT: [['Cocina limpia', 'Refri, micro, estufa y superficies'], ['Insumos completos', 'Café, papel de cocina, esponja, jabón y agua']],
+    LAV: [['Lavandería ordenada, con detergente y suavizante', '']],
+    BED: [['Cama tendida con blancos limpios', ''], ['Toallas completas', ''], ['Luces y A/C funcionando', '']],
+    BAT: [['Baño limpio', 'WC, lavabo, regadera y espejo'], ['Papel, jabón, shampoo y body wash', ''], ['Toallas completas', '']],
+    TERR: [['Terraza limpia y ordenada', 'Sin hojas ni arena']],
+    BALCON: [['Balcón limpio y ordenado', '']],
+    POOL: [['Alberca limpia y área ordenada', '']],
+    EXT: [['Exterior limpio y ordenado', '']]
+  };
+  function esCorto(tipo) { return tipo === 'Refresh' || tipo === 'Check-in'; }
+
   function baseDe(codigo) {
     var c = String(codigo || '').toUpperCase();
     if (/^BED/.test(c)) return 'BED';
@@ -116,7 +132,12 @@
   // Devuelve [{id, nombre, puntos:[{id,nombre,nota}]}] para los espacios de la propiedad y el tipo de servicio.
   window.Checklists = {
     MAXIMAS: MAXIMAS,
+    esCorto: esCorto,
     armar: function (espacios, tipo) {
+      if (esCorto(tipo)) return espacios.map(function (e) {
+        var lista = CORTO[baseDe(e.id)] || [['Espacio limpio y en orden', '']];
+        return { id: e.id, nombre: e.nombre, puntos: lista.map(function (p, i) { return { id: e.id + '-c' + i, nombre: p[0], nota: p[1] }; }) };
+      });
       return espacios.map(function (e) {
         var lista = (P[baseDe(e.id)] || [['Espacio limpio y en orden', '', 'T']]).filter(function (p) { return aplica(p[2], tipo); });
         return {

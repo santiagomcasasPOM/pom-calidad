@@ -753,17 +753,31 @@
       if (listos < cks.length) faltan.push((cks.length - listos) + ' espacio' + (cks.length - listos > 1 ? 's' : '') + ' sin terminar');
       if (!maxOk) faltan.push('confirmar las máximas');
       if (!quien.length) faltan.push('indicar quién trabajó');
+      if (sv.fechaISO && sv.fechaISO < hoy() && horasPasado(sv, b).fin <= horasPasado(sv, b).ini) faltan.push('corregir las horas de ese día');
       pinta(top({ back: '#/s/' + codigo, sup: sv.codigo, titulo: sv.propiedad }) + avisos() +
         '<main style="padding-bottom:130px"><div class="head"><span class="lbl">' + esc(sv.tipo) + ' · Revisión final</span><h1 class="disp">Terminar servicio</h1></div>' +
         '<div class="kpis"><div><b>' + listos + '/' + cks.length + '</b><span>espacios listos</span></div><div><b>' + okP + '/' + totalP + '</b><span>puntos con ✓</span></div><div><b>' + crit + '</b><span>críticos explicados</span></div></div>' +
         (b.reportes.length ? '<section class="sec"><span class="lbl">Lo que se reportó</span><div class="list">' + b.reportes.map(function (x) { return '<div><div style="font-size:14px">' + esc(x.espacio + ' · ' + x.punto) + '</div><div class="muted" style="font-size:12px">' + esc(x.tipo === 'falla' ? 'Falla · enviada a Mantenimiento' : ('Faltante · ' + (x.quien === 'yo' ? 'lo compra el equipo' : 'lo compra Operaciones'))) + ' · ' + esc(x.comentario) + '</div></div>'; }).join('') + '</div></section>' : '') +
         (huesped ? '<section class="sec"><span class="lbl">Daños y faltantes del huésped</span>' + (b.huesped.length ? '<div class="list">' + b.huesped.map(function (h) { return '<div class="row" style="justify-content:flex-start;gap:10px">' + (h.foto ? '<img class="thumb" src="' + objURL(h.foto) + '" alt="">' : '') + '<span style="font-size:14px">' + esc(h.texto) + '</span></div>'; }).join('') + '</div>' : '<span class="muted">Si el huésped rompió o se llevó algo, regístralo aquí. Va a la reserva para reclamarlo.</span>') + '<button class="btn sec2 sm" style="align-self:flex-start" data-act="huesped" data-c="' + esc(codigo) + '">+ Agregar daño o faltante</button></section>' : '') +
-        '<section class="sec"><span class="lbl">Horario real</span><span style="font-size:15px">Inicio ' + hm(b.iniciado) + ' · Fin ' + horaAhora() + ' <span class="muted">(programado ' + esc(sv.inicio) + ' – ' + esc(sv.fin) + ')</span></span></section>' +
+        (sv.fechaISO && sv.fechaISO < hoy()
+          ? '<section class="sec"><span class="lbl">Horario real de ese día · ' + esc(fechaCorta(sv.fechaISO)) + '</span><span class="muted" style="font-size:13px">Este servicio era de un día anterior. Indica a qué hora empezaste y terminaste ese día.</span>' +
+            '<div class="row" style="gap:10px;justify-content:flex-start"><label class="f" style="flex:1"><span class="lbl">Empecé</span><input class="fld" type="time" data-in="cierreIni" data-c="' + esc(codigo) + '" value="' + esc(horasPasado(sv, b).ini) + '"></label>' +
+            '<label class="f" style="flex:1"><span class="lbl">Terminé</span><input class="fld" type="time" data-in="cierreFin" data-c="' + esc(codigo) + '" value="' + esc(horasPasado(sv, b).fin) + '"></label></div>' +
+            (horasPasado(sv, b).fin <= horasPasado(sv, b).ini ? '<span style="color:var(--palo);font-size:13px">La hora de fin tiene que ser después de la de inicio.</span>' : '') + '</section>'
+          : '<section class="sec"><span class="lbl">Horario real</span><span style="font-size:15px">Inicio ' + hm(b.iniciado) + ' · Fin ' + horaAhora() + ' <span class="muted">(programado ' + esc(sv.inicio) + ' – ' + esc(sv.fin) + ')</span></span></section>') +
         '<section class="sec"><span class="lbl">¿Quién trabajó?</span><span style="font-size:15px">' + (quien.length ? esc(quien.join(', ')) : '<span class="muted">Nadie marcado</span>') + ' · <a href="#/s/' + esc(codigo) + '">cambiar</a></span></section>' +
         '<section class="sec"><span class="lbl">Máximas generales</span>' + Checklists.MAXIMAS.map(function (m, i) { return '<label class="chk"><input type="checkbox" data-in="maxima" data-c="' + esc(codigo) + '" data-i="' + i + '" ' + (b.maximas[i] ? 'checked' : '') + '>' + esc(m) + '</label>'; }).join('') + '</section></main>' +
         '<div class="foot"><button class="btn" data-act="terminar" data-c="' + esc(codigo) + '" ' + (faltan.length ? 'disabled' : '') + '>Terminar servicio</button><span class="muted">' + (faltan.length ? 'Falta: ' + esc(faltan.join(' · ')) + '.' : 'Se envía aunque no haya señal: queda guardado y sale al volver la conexión.') + '</span></div>');
     }).catch(error);
   }
+  // Horas de un servicio de un día anterior: lo que eligió la persona; si no, la hora de inicio guardada de ese día o la programada.
+  function horasPasado(sv, b) {
+    var iniDia = b.iniciado && String(b.iniciado).slice(0, 10) === sv.fechaISO ? hm(b.iniciado) : '';
+    var aHM = function (t) { var m = String(t || '').match(/(\d{1,2}):(\d{2})\s*([ap])?/i); if (!m) return ''; var h = +m[1]; if (m[3]) { if (/p/i.test(m[3]) && h < 12) h += 12; if (/a/i.test(m[3]) && h === 12) h = 0; } return ('0' + h).slice(-2) + ':' + m[2]; };
+    return { ini: b.horaIniDia || aHM(iniDia) || aHM(sv.inicio) || '09:00', fin: b.horaFinDia || aHM(sv.fin) || '12:00' };
+  }
+  IN.cierreIni = function (d, el) { borrador(d.c).then(function (b) { b.horaIniDia = el.value; return guardar(d.c, b); }).then(function () { render(); }); };
+  IN.cierreFin = function (d, el) { borrador(d.c).then(function (b) { b.horaFinDia = el.value; return guardar(d.c, b); }).then(function () { render(); }); };
   IN.maxima = function (d, el) { borrador(d.c).then(function (b) { b.maximas[+d.i] = el.checked; return guardar(d.c, b); }).then(function () { render(true); }); };
   ACT.huesped = function (d) {
     dialogo({ titulo: 'Daño o faltante del huésped', texto: 'Después toma una foto como evidencia.', campo: true, placeholder: 'Ej. 2 copas rotas', aceptar: 'Tomar foto' }).then(function (t) {
@@ -783,9 +797,14 @@
       });
       b.huesped.forEach(function (h, i) { if (h.foto) archivos.push({ campo: 'huesped_' + i + '_foto', blob: h.foto, nombre: 'huesped_' + i + '.jpg' }); });
       var bloq = resultados.some(function (x) { return x.findings.some(function (f) { return f.severity === 'CRITICAL'; }) && !x.justificacion; });
+      var pasado = !!(sv.fechaISO && sv.fechaISO < hoy()), hp = pasado ? horasPasado(sv, b) : null;
+      if (pasado && hp.fin <= hp.ini) { toast('La hora de fin tiene que ser después de la de inicio.'); return; }
       return API.cierre({
         codigo_servicio: d.c, property_id: sv.propiedad, tipo_servicio: sv.tipo, equipo: S.usuario.equipo,
-        quien_trabajo: sinCoord(b.quien || sv.quienTrabajo || []), hora_inicio: b.iniciado, hora_fin: new Date().toISOString(),
+        quien_trabajo: sinCoord(b.quien || sv.quienTrabajo || []),
+        hora_inicio: pasado ? new Date(sv.fechaISO + 'T' + hp.ini + ':00-05:00').toISOString() : b.iniciado,
+        hora_fin: pasado ? new Date(sv.fechaISO + 'T' + hp.fin + ':00-05:00').toISOString() : new Date().toISOString(),
+        cerrado_despues: pasado ? 'Cerrado el ' + hoy() + ' (servicio del ' + sv.fechaISO + ')' : '',
         checklist: checklist, resultados_ia: resultados, maximas_confirmadas: true, bloqueante: bloq,
         huesped: b.huesped.map(function (h, i) { return { descripcion: h.texto, foto_campo: 'huesped_' + i + '_foto' }; }), folio_reserva: sv.folioReserva || '',
         usuario_email: S.usuario.email, usuario_nombre: S.usuario.nombre
@@ -1841,7 +1860,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v51';
+  var VERSION = 'v52';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {

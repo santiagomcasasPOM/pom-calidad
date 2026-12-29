@@ -126,6 +126,7 @@
   // El checklist viene armado del servidor (pestaña "Checklist Plantillas"); si no, se arma con la plantilla base.
   // Refresh y Check-in usan siempre la revisión corta de la app (mismos espacios, pocos puntos).
   function cksDe(sv) {
+    if (Checklists.esAreas(sv.tipo)) return Checklists.armar([], sv.tipo);
     if (Checklists.esCorto(sv.tipo)) {
       var esp = sv.espacios && sv.espacios.length ? sv.espacios : (sv.checklist || []).map(function (c) { return { id: c.id, nombre: c.nombre }; });
       if (esp.length) return Checklists.armar(esp, sv.tipo);
@@ -1440,7 +1441,7 @@
 
   // ---------- Nuevo servicio (solo coordinación) ----------
   // Lo crea un coordinador: queda PROGRAMADO directo (no pasa por aprobación).
-  var TIPOS_SV = ['Refresh', 'Check-in', 'Check-out', 'Check-out + Check-in', 'Profunda', 'Limpieza general con huésped', 'Inventario', 'Especial'];
+  var TIPOS_SV = ['Refresh', 'Check-in', 'Check-out', 'Check-out + Check-in', 'Profunda', 'Limpieza general con huésped', 'Inventario', 'Áreas comunes', 'Especial'];
   var TAM_IDX = { S: 0, M: 1, L: 2, XL: 3 };
   var N = null;
   function equipoPorRegla(prop, tipo) {
@@ -1866,7 +1867,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v54';
+  var VERSION = 'v55';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {

@@ -115,6 +115,20 @@
   };
   function esCorto(tipo) { return tipo === 'Refresh' || tipo === 'Check-in'; }
 
+  // Áreas comunes de Tulum 777 (contrato del condominio, 28-dic): espacios fijos, no dependen de la propiedad.
+  var AREAS = [
+    ['LOBBY', 'Lobby', [['Piso barrido y trapeado', ''], ['Vidrios, puertas y espejos limpios', ''], ['Muebles y macetas limpios y en orden', '']]],
+    ['PAS', 'Pasillos y escaleras', [['Pisos y escalones barridos y trapeados', 'Todos los niveles'], ['Barandales y pasamanos limpios', ''], ['Sin telarañas ni basura en rincones', '']]],
+    ['ELEV', 'Elevador', [['Piso y paredes limpios', ''], ['Puertas y botonera sin marcas', '']]],
+    ['TERRC', 'Terrazas', [['Piso sin hojas, arena ni basura', ''], ['Muebles limpios y acomodados', '']]],
+    ['DEP', 'Depósitos', [['Depósitos ordenados y barridos', ''], ['Productos con etiqueta y fuera del paso', '']]],
+    ['MOTO', 'Estacionamiento de motos', [['Barrido y sin basura', '']]],
+    ['AUTO', 'Estacionamiento de autos', [['Barrido y sin basura', ''], ['Manchas de aceite reportadas', 'Si hay, foto y comentario']]],
+    ['WCC', 'Baño compartido', [['WC, lavabo y espejo limpios', ''], ['Papel y jabón repuestos', ''], ['Piso limpio y bote vacío', '']]],
+    ['BASURA', 'Botes de basura exteriores', [['Botes vaciados y con bolsa nueva', ''], ['Área alrededor limpia y sin olor', '']]]
+  ];
+  function esAreas(tipo) { return /^[ÁA]reas comunes/i.test(String(tipo || '')); }
+
   function baseDe(codigo) {
     var c = String(codigo || '').toUpperCase();
     if (/^BED/.test(c)) return 'BED';
@@ -133,7 +147,11 @@
   window.Checklists = {
     MAXIMAS: MAXIMAS,
     esCorto: esCorto,
+    esAreas: esAreas,
     armar: function (espacios, tipo) {
+      if (esAreas(tipo)) return AREAS.map(function (a) {
+        return { id: a[0], nombre: a[1], puntos: a[2].map(function (p, i) { return { id: a[0] + '-a' + i, nombre: p[0], nota: p[1] }; }) };
+      });
       if (esCorto(tipo)) return espacios.map(function (e) {
         var lista = CORTO[baseDe(e.id)] || [['Espacio limpio y en orden', '']];
         return { id: e.id, nombre: e.nombre, puntos: lista.map(function (p, i) { return { id: e.id + '-c' + i, nombre: p[0], nota: p[1] }; }) };

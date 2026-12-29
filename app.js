@@ -513,7 +513,7 @@
       else accion = '<a class="btn" href="#/c/' + esc(codigo) + '/' + primerPendiente(sv, b) + '">Continuar checklist · ' + listos + ' de ' + cks.length + '</a>';
       pinta(top({ back: '#/hoy', sup: sv.codigo, titulo: 'Tarjeta de servicio', der: sv.carpeta ? '<a href="' + esc(sv.carpeta) + '" target="_blank" rel="noopener" style="color:#FAF8F3;font-size:13px">Drive</a>' : '' }) + avisos() +
         '<main style="padding-bottom:150px"><div class="head"><span class="lbl">' + esc(sv.tipo) + ' · Tamaño ' + esc(sv.tamano || '—') + ' · ' + esc(sv.tipoProp || '') + '</span><h1 class="disp" style="font-size:32px;line-height:38px">' + esc(sv.propiedad) + '</h1><div class="wrap" style="padding-top:4px">' + etiqueta(sv) + (b.iniciado ? '<span class="tag nuevo">En curso desde ' + hm(b.iniciado) + '</span>' : '') + '</div></div>' +
-        '<div class="kpis" style="grid-template-columns:' + (verPagos() ? '1fr 1fr' : '1fr') + '"><div style="border-top:0"><span class="lbl">Horario</span><span style="font-size:15px;color:var(--tinta)">' + esc(fechaCorta(sv.fechaISO)) + ' · ' + esc(sv.inicio) + ' – ' + esc(sv.fin) + '</span>' + (esCoord() && editable(sv) ? '<a href="#/editar/' + esc(codigo) + '" style="font-size:13px;color:var(--cenote);text-decoration:underline;padding-top:2px">' + (esExterno(sv.equipo) ? 'Cambiar fecha, horario o equipo' : 'Cambiar fecha u horario') + '</a>' : '') + '</div>' + (verPagos() ? '<div style="border-top:0"><span class="lbl">' + (esCoord() ? 'Costo del servicio' : 'Tu pago') + '</span><span style="font-size:15px;color:var(--tinta)">' + (esExterno(sv.equipo) ? (sv.costoExterno ? '$' + Number(sv.costoExterno).toLocaleString('es-MX') + ' MXN · externo' : 'Costo por acordar') : (typeof sv.tarifa === 'number' ? '$' + sv.tarifa.toLocaleString('es-MX') + ' MXN' : 'Tarifa pendiente')) + '</span></div>' : '') + '</div>' +
+        '<div class="kpis" style="grid-template-columns:' + (verPagos() ? '1fr 1fr' : '1fr') + '"><div style="border-top:0"><span class="lbl">Horario</span><span style="font-size:15px;color:var(--tinta)">' + esc(fechaCorta(sv.fechaISO)) + ' · ' + esc(sv.inicio) + ' – ' + esc(sv.fin) + '</span>' + (esCoord() && editable(sv) ? '<a href="#/editar/' + esc(codigo) + '" style="font-size:13px;color:var(--cenote);text-decoration:underline;padding-top:2px">' + (esExterno(sv.equipo) ? 'Cambiar fecha, horario o equipo' : 'Cambiar fecha u horario') + '</a>' : puedeMover(sv) ? '<a href="#/mover/' + esc(codigo) + '" style="font-size:13px;color:var(--cenote);text-decoration:underline;padding-top:2px">Cambiar fecha u hora</a>' : '') + '</div>' + (verPagos() ? '<div style="border-top:0"><span class="lbl">' + (esCoord() ? 'Costo del servicio' : 'Tu pago') + '</span><span style="font-size:15px;color:var(--tinta)">' + (esExterno(sv.equipo) ? (sv.costoExterno ? '$' + Number(sv.costoExterno).toLocaleString('es-MX') + ' MXN · externo' : 'Costo por acordar') : (typeof sv.tarifa === 'number' ? '$' + sv.tarifa.toLocaleString('es-MX') + ' MXN' : 'Tarifa pendiente')) + '</span></div>' : '') + '</div>' +
         (sv.nota ? '<section class="sec"><span class="lbl">Nota del coordinador</span><p class="card" style="margin:0;font-size:15px;line-height:22px">' + esc(sv.nota) + '</p></section>' : '') +
         '<section class="sec"><span class="lbl">Acceso</span><span class="muted">Consultar el canal seguro. La app no guarda códigos.</span></section>' +
         (esExterno(sv.equipo) ? '<section class="sec"><span class="lbl">Proveedor externo</span><span class="muted">' + esc(nombreEquipo(sv.equipo).replace('Externo · ', '')) + ' no usa la app. Mándale el servicio por WhatsApp y, al terminar, ciérralo con sus fotos.</span>' + (quien.length && esCoord() ? '<div style="margin-top:10px;display:flex;flex-direction:column;gap:6px"><span class="muted">Todavía figuran en «¿Quién trabajó?»: ' + esc(quien.join(', ')) + '. Si lo hizo el proveedor, quítalas para que no se les liquide.</span><button class="btn sec2" data-act="quienVaciar" data-c="' + esc(codigo) + '">Quitar del servicio</button></div>' : '') + '</section>' : '<section class="sec"><span class="lbl">¿Quién trabajó?</span><div class="chips">' + miembros.map(function (m) { var on = quien.indexOf(m) >= 0; return '<button class="chip ' + (on ? '' : 'off') + '" data-act="quien" data-c="' + esc(codigo) + '" data-n="' + esc(m) + '" aria-pressed="' + on + '">' + esc(m) + '</button>'; }).join('') + '<button class="chip off" data-act="quienOtro" data-c="' + esc(codigo) + '">+ Otra persona</button></div></section>') +
@@ -1731,6 +1731,68 @@
     });
   };
 
+  // ---------- Cambiar fecha u hora (equipos, decisión 28-dic) ----------
+  // Lucero, Gisella, Guada y Jesica pueden mover sus servicios ±1,5 días (36 h) si:
+  // · un servicio antes de una llegada termina al menos 1 h antes del check-in;
+  // · un servicio de salida empieza después del check-out;
+  // · no se molesta a un huésped: solo «Limpieza general con huésped» (contratada por el arrendatario) va con gente adentro.
+  // Se aplica directo, con confirmación de ellas, y coordinación recibe aviso. n8n vuelve a validar contra las reservas
+  // y habilita el botón con sv.puedeMover = true.
+  var MOVER_H = 36, MARGEN_MIN = 60;
+  function aTs(f, h) { var m = aMin(h); if (!f || m == null) return null; var d = deISO(f); d.setMinutes(m); return d.getTime(); }
+  function puedeMover(sv) { return !esCoord() && !!sv && sv.puedeMover === true && sv.estado === 'PROGRAMADO' && !esExterno(sv.equipo); }
+  function reglasMover(sv) {
+    var r = { min: aTs(sv.fechaISO, sv.inicio) - MOVER_H * 36e5, max: aTs(sv.fechaISO, sv.inicio) + MOVER_H * 36e5, finMax: null, iniMin: null };
+    if (tieneLlegada(sv)) { var ll = aTs(fechaLlegada(sv), horaLlegada(sv.llegada) || HORA_LLEGADA_EST); if (ll) r.finMax = ll - MARGEN_MIN * 6e4; }
+    if (tieneSalida(sv)) { var sa = aTs(fechaSalida(sv), horaLlegada(sv.salida) || HORA_SALIDA_EST); if (sa) r.iniMin = sa; }
+    return r;
+  }
+  function hhmm(ts) { var d = new Date(ts); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function cuando(ts) { return fechaCorta(iso(new Date(ts))) + ' ' + hhmm(ts); }
+  function vistaMover(codigo) {
+    cargando();
+    API.servicio(codigo).then(function (sv) {
+      if (!puedeMover(sv)) { toast('Este servicio no se puede mover desde la app.'); return ir('#/s/' + codigo); }
+      var r = reglasMover(sv), dur = aMin(sv.fin) - aMin(sv.inicio);
+      S.mover = { codigo: codigo, sv: sv, r: r, dur: dur > 0 ? dur : 120 };
+      var lim = [];
+      if (r.iniMin) lim.push('Empezar después de la salida: ' + cuando(r.iniMin) + '.');
+      if (r.finMax) lim.push('Terminar 1 h antes de la llegada: ' + cuando(r.finMax) + '.');
+      if (sv.tipo !== 'Limpieza general con huésped') lim.push('Nunca con huéspedes adentro.');
+      pinta(top({ back: '#/s/' + codigo, sup: sv.codigo, titulo: 'Cambiar fecha u hora' }) +
+        '<main style="padding-bottom:150px"><div class="head"><span class="lbl">' + esc(sv.tipo) + '</span><h1 class="disp" style="font-size:30px;line-height:36px">' + esc(sv.propiedad) + '</h1></div>' +
+        '<span class="muted">Hoy está ' + esc(fechaCorta(sv.fechaISO)) + ' · ' + esc(sv.inicio) + ' – ' + esc(sv.fin) + '. Puedes moverlo hasta día y medio antes o después.</span>' +
+        '<section class="sec"><span class="lbl">Reglas</span><span class="muted" style="white-space:pre-line">' + esc(lim.join('\n')) + '</span></section>' +
+        '<label class="f"><span class="lbl">Fecha</span><input class="fld" id="mFecha" type="date" min="' + esc([hoy(), iso(new Date(r.min))].sort()[1]) + '" max="' + esc(iso(new Date(r.max))) + '" value="' + esc(sv.fechaISO) + '"></label>' +
+        '<label class="f"><span class="lbl">Hora de inicio</span><input class="fld" id="mIni" type="time" step="900" value="' + esc(sv.inicio) + '"></label>' +
+        '<span class="muted" id="mFin" style="font-size:13px">Termina a las ' + esc(sv.fin) + ' (misma duración).</span>' +
+        '<span class="muted" id="mErr" style="color:#9a4b33" role="alert"></span>' +
+        '</main><div class="foot"><button class="btn" id="btnMover" data-act="moverGuardar">Cambiar</button><a class="btn sec2" href="#/s/' + esc(codigo) + '">Volver sin cambiar</a></div>');
+      var ini = document.getElementById('mIni');
+      if (ini) ini.addEventListener('input', function () { var f = sumarHoras(ini.value, S.mover.dur / 60); document.getElementById('mFin').textContent = f ? 'Termina a las ' + f + ' (misma duración).' : ''; });
+    }).catch(error);
+  }
+  ACT.moverGuardar = function () {
+    var M = S.mover; if (!M) return;
+    var sv = M.sv, r = M.r, f = document.getElementById('mFecha').value, i = document.getElementById('mIni').value, err = document.getElementById('mErr');
+    err.textContent = '';
+    var t0 = aTs(f, i); if (t0 == null) { err.textContent = 'Elige fecha y hora.'; return; }
+    var t1 = t0 + M.dur * 6e4, fi = hhmm(t1);
+    if (iso(new Date(t1)) !== f) { err.textContent = 'El servicio tiene que terminar el mismo día. Elige una hora más temprana.'; return; }
+    if (t0 < Date.now()) { err.textContent = 'Elige una hora que todavía no pasó.'; return; }
+    if (t0 < r.min || t0 > r.max) { err.textContent = 'Solo se puede mover hasta día y medio: entre ' + cuando(r.min) + ' y ' + cuando(r.max) + '.'; return; }
+    if (r.iniMin && t0 < r.iniMin) { err.textContent = 'Tiene que empezar después de la salida de los huéspedes (' + cuando(r.iniMin) + ').'; return; }
+    if (r.finMax && t1 > r.finMax) { err.textContent = 'Tiene que terminar 1 h antes de la llegada (' + cuando(r.finMax) + ').'; return; }
+    if (f === sv.fechaISO && i === sv.inicio) { err.textContent = 'No cambiaste nada.'; return; }
+    dialogo({ titulo: 'Confirmar cambio', texto: sv.propiedad + '\n' + fechaCorta(f) + ' · ' + i + ' – ' + fi + '\n\nConfirmo que la unidad queda lista a tiempo y que no vamos a molestar a ningún huésped.', aceptar: 'Sí, confirmar', cancelar: 'Volver' }).then(function (ok) {
+      if (!ok) return;
+      var listo = ocupado('btnMover', 'Guardando…');
+      var c = { fechaISO: f, inicio: i, fin: fi, por_equipo: true, cambio: f !== sv.fechaISO ? 'Cambió fecha (equipo)' : 'Cambió horario (equipo)' };
+      API.editarServicio(M.codigo, c).then(function () { delete S.cache[M.codigo]; toast('Listo. Coordinación recibe el aviso.'); ir('#/s/' + M.codigo); })
+        .catch(function (e) { listo(); if (e && e.sesion) return salir(); err.textContent = motivoError(e); });
+    });
+  };
+
   // ---------- Tarifas del equipo ----------
   // Proponen las personas del equipo que ven pagos; coordinación aprueba un acuerdo por un año.
   var TAMANOS = ['S', 'M', 'L', 'XL'];
@@ -1867,7 +1929,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v55';
+  var VERSION = 'v56';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {
@@ -1910,6 +1972,7 @@
     var r = Promise.resolve();
     if (p[1] === 's' && p[2]) vistaServicio(p[2]);
     else if (p[1] === 'editar' && p[2]) vistaEditar(p[2]);
+    else if (p[1] === 'mover' && p[2]) vistaMover(p[2]);
     else if (p[1] === 'nuevo') vistaNuevo(q);
     else if (p[1] === 'c' && p[2]) vistaChecklist(p[2], +p[3] || 0);
     else if (p[1] === 'fin' && p[2]) vistaCierre(p[2]);

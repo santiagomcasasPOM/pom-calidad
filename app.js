@@ -127,11 +127,16 @@
   // Refresh y Check-in usan siempre la revisión corta de la app (mismos espacios, pocos puntos).
   function cksDe(sv) {
     if (Checklists.esAreas(sv.tipo)) return Checklists.armar([], sv.tipo);
+    if (sv._cks && sv._cksTipo === sv.tipo) return sv._cks;
+    var cks = null;
     if (Checklists.esCorto(sv.tipo)) {
-      var esp = sv.espacios && sv.espacios.length ? sv.espacios : (sv.checklist || []).map(function (c) { return { id: c.id, nombre: c.nombre }; });
-      if (esp.length) return Checklists.armar(esp, sv.tipo);
+      var esp = (sv.espacios && sv.espacios.length ? sv.espacios : (sv.checklist || []).map(function (c) { return { id: c.id, nombre: c.nombre }; })).filter(function (e) { return e.id !== 'INS'; });
+      if (esp.length) cks = Checklists.armar(esp, sv.tipo);
     }
-    return sv.checklist && sv.checklist.length ? sv.checklist : Checklists.armar(sv.espacios || [], sv.tipo);
+    if (!cks) cks = sv.checklist && sv.checklist.length ? sv.checklist : Checklists.armar(sv.espacios || [], sv.tipo);
+    cks = Checklists.sumarInsumos(cks, sv.tipo);
+    try { Object.defineProperty(sv, '_cks', { value: cks, writable: true, configurable: true }); Object.defineProperty(sv, '_cksTipo', { value: sv.tipo, writable: true, configurable: true }); } catch (e) {}
+    return cks;
   }
   function espacioListo(e, ck) {
     if (!e || !e.foto) return false;
@@ -1929,7 +1934,7 @@
   // Al abrir la app o volver a ella, revisa si hay una versión nueva (un archivo mínimo en GitHub, sin costo).
   // Si la hay, la aplica sola en un momento seguro: nunca en medio de un checklist, un formulario o un diálogo.
   // Los borradores, fotos y pendientes viven en el teléfono, así que recargar no pierde nada.
-  var VERSION = 'v56';
+  var VERSION = 'v57';
   var versionNueva = null, ultimaCarga = 0;
   var SEGURAS = /^#\/(hoy|semana|indicadores|pago|tarifas|aprobar|premios|ganancias|login)?(\?.*)?$/;
   function pantallaSegura() {

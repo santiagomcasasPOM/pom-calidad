@@ -127,6 +127,17 @@
     ['WCC', 'Baño compartido', [['WC, lavabo y espejo limpios', ''], ['Papel y jabón repuestos', ''], ['Piso limpio y bote vacío', '']]],
     ['BASURA', 'Botes de basura exteriores', [['Botes vaciados y con bolsa nueva', ''], ['Área alrededor limpia y sin olor', '']]]
   ];
+  // Insumos básicos que se entregan en cada propiedad para cerrar un servicio con llegada (decisión 29-dic).
+  var INSUMOS = [
+    ['Agua', ''], ['Café', ''], ['Filtros de café', ''], ['Azúcar', ''], ['Aceite', ''], ['Sal', ''], ['Servitoallas', ''],
+    ['Papel higiénico', '2 rollos en cada baño'], ['Bolsas de basura', 'Puesta en cada cesto + una de repuesto'],
+    ['Jabón para lavar ropa', ''], ['Detergente', ''], ['Esponja para trastes', ''],
+    ['Dispensadores de shampoo, acondicionador y jabón corporal', 'Llenos']
+  ];
+  function conInsumos(tipo) { return tipo === 'Check-in' || tipo === 'Check-out + Check-in'; }
+  function bloqueInsumos() {
+    return { id: 'INS', nombre: 'Insumos básicos', puntos: INSUMOS.map(function (p, i) { return { id: 'INS-' + i, nombre: p[0], nota: p[1] }; }) };
+  }
   function esAreas(tipo) { return /^[ÁA]reas comunes/i.test(String(tipo || '')); }
 
   function baseDe(codigo) {
@@ -148,6 +159,11 @@
     MAXIMAS: MAXIMAS,
     esCorto: esCorto,
     esAreas: esAreas,
+    // Agrega el bloque de insumos al final si el tipo lo pide y todavía no está.
+    sumarInsumos: function (cks, tipo) {
+      if (!conInsumos(tipo) || cks.some(function (c) { return c.id === 'INS'; })) return cks;
+      return cks.concat([bloqueInsumos()]);
+    },
     armar: function (espacios, tipo) {
       if (esAreas(tipo)) return AREAS.map(function (a) {
         return { id: a[0], nombre: a[1], puntos: a[2].map(function (p, i) { return { id: a[0] + '-a' + i, nombre: p[0], nota: p[1] }; }) };
